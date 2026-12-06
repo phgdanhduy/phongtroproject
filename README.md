@@ -1,192 +1,226 @@
 # VNU Living & Expense Hub
-## Hệ thống Hỗ trợ Đời sống & Quản lý Chi phí Phòng trọ Sinh viên ĐHQGHN
-**Bài tập lớn môn Kiến trúc Phần mềm - Giai đoạn 1: Baseline**
+
+**Hệ thống Hỗ trợ Đời sống & Quản lý Chi phí Phòng trọ Sinh viên ĐHQGHN**  
+Bài tập lớn môn **Kiến trúc Phần mềm** — Giảng viên: **Võ Đình Hiếu** (UET - VNU)
 
 ---
 
-## 🌟 1. Giới thiệu dự án
-Hệ thống **VNU Living & Expense Hub** giải quyết 2 bài toán cốt lõi trong đời sống sinh viên Đại học Quốc gia Hà Nội:
-1. **Tìm bạn cùng phòng (Roommate Matching):** Dựa trên hồ sơ thói quen sinh hoạt (Profile Vector) và phân luồng cơ sở (**KTX Hòa Lạc** vs **Nội thành Hà Nội**), lọc theo ngân sách, độ sạch sẽ, giờ ngủ, tiếng ồn.
-2. **Quản lý phòng & Chia chi phí (Living & Expense Hub):** Quản lý thành viên phòng trọ, thêm hóa đơn điện/nước/internet/tiền nhà và tự động tính toán số dư chia đều (**Equal Split Engine** & **Room Balances Summary**).
+## 1. Thông tin nhóm (Nhóm 13)
+
+| Họ và tên | MSSV | Vai trò & Phạm vi triển khai |
+| :--- | :--- | :--- |
+| **Lê Quyết Chiến** | `22028083` | Back-End 1: Auth, Profile, Matching Algorithm, Mutual Privacy Gate, Rate Limiting Middleware (Pipes & Filters), tích hợp & hạ tầng Docker |
+| **Phương Danh Duy** | `22025540` | Back-End 2: Expense Engine, Strategy Pattern (`Equal`/`Custom`/`Metered`), Min-Cash-Flow & VietQR động, Redis Cache-Aside, Optimistic Locking |
+| **Nguyễn Thanh Hưng** | `22025534` | Front-End & QA/Benchmark: UI Phase 1–2 (React + TypeScript), hợp đồng dữ liệu FE-BE, kịch bản kiểm thử kiến trúc tự động & Benchmark Kaggle CPU |
 
 ---
 
-## 🛠️ 2. Công nghệ sử dụng
-* **Front-End:** React 19, TypeScript, Vite, React Router v7, Vanilla CSS, Nginx
-* **Back-End:** Node.js (Express), RESTful API, PostgreSQL Client (`pg`), JWT, Bcrypt
-* **Tài liệu API:** OpenAPI 3.0, Swagger UI (`swagger-ui-express`)
-* **Cơ sở dữ liệu:** PostgreSQL 15 Alpine
-* **Kiểm thử tải:** Python multi-threading load tester tương thích **Kaggle CPU**
-* **Triển khai & Vận hành:** Docker & Docker Compose đa dịch vụ (Database, Backend, Frontend)
+## 2. Giới thiệu & Tính năng cốt lõi
+
+Hệ thống giải quyết hai bài toán xuyên suốt đời sống sinh viên ĐHQGHN (tại cả cơ sở **Hòa Lạc** và **Nội thành Hà Nội**):
+
+1. **Ghép bạn cùng phòng thông minh (Roommate Matching Domain):**
+   - Hồ sơ thói quen sinh hoạt đa chiều (cơ sở, tòa KTX/quận, giờ giấc, độ sạch sẽ, độ nhạy tiếng ồn, ngân sách, hút thuốc, thú cưng).
+   - Chấm điểm tương thích `0–100%` theo mô hình có trọng số và tự động xếp hạng ứng viên giảm dần; hỗ trợ lọc theo cơ sở, tòa KTX, quận và bán kính (`radiusKm`).
+   - **Mutual Privacy Gate:** Che số điện thoại (`0912***671`) và ẩn Zalo (`isUnlocked: false`) cho đến khi hai bên chấp nhận kết nối (`ACCEPTED`).
+   - Vòng đời lời mời đầy đủ (`NONE` → `PENDING` → `ACCEPTED` / `REJECTED`), chặn trùng lời mời 2 chiều khi đang chờ hoặc đã kết nối, và cho phép gửi lại lời mời sau khi bị từ chối.
+
+2. **Quản lý phòng & Chia chi phí thông minh (Room & Expense Engine):**
+   - Quản lý tạo phòng, mời/duyệt thành viên, chỉnh sửa, rời phòng, xóa phòng.
+   - Ghi nhận, chỉnh sửa (có kiểm soát xung đột đồng thời) và xóa hóa đơn theo 3 chiến lược phân chia:
+     - `EQUAL`: Chia đều tất cả thành viên, xử lý làm tròn không lệch `1đ`.
+     - `CUSTOM`: Chia tùy chỉnh theo danh sách thành viên tham gia (`participantIds`) hoặc số tiền cụ thể (`splits`).
+     - `METERED`: Tính tiền điện/nước theo chỉ số đồng hồ (`meterDetails` hoặc từng thành viên `meters`), có xác thực tổng tiền phía server.
+   - **Min-Cash-Flow & VietQR động:** Rút gọn đồ thị công nợ chéo xuống tối đa `(N - 1)` giao dịch chuyển khoản và tự động sinh URL mã VietQR chuẩn Napas 247 (`img.vietqr.io`) kèm giao diện Ví cá nhân trên Front-End.
 
 ---
 
-## 🏛️ 3. Thiết kế Kiến trúc Phân tầng (3-Tier Architecture)
+## 3. Kiến trúc hệ thống (System & Software Architecture)
 
-Tuân thủ nghiêm ngặt chuẩn kiến trúc phần mềm phân tầng:
-$$\text{Client (Frontend / API Consumer)} \longrightarrow \text{API Layer (Controllers)} \longrightarrow \text{Business Logic Layer (Services)} \longrightarrow \text{Data Access Layer (Repositories)} \longrightarrow \text{PostgreSQL DB}$$
+### Sơ đồ kiến trúc triển khai & phân tầng (Phase 2)
 
-1. **Tầng API (Controllers):** Nhận HTTP request, kiểm tra cú pháp đầu vào, gọi hàm từ tầng nghiệp vụ và trả về HTTP JSON response kèm mã trạng thái (200, 201, 400, 401, 403, 404, 500).
-2. **Tầng Nghiệp vụ (Services):** Chứa toàn bộ quy tắc nghiệp vụ, tính toán chia tiền (Equal Split), ràng buộc email `@vnu.edu.vn`, xử lý logic ghép phòng. **Tầng nghiệp vụ hoàn toàn độc lập: KHÔNG import framework web (Express, req, res) và KHÔNG import thư viện DB (`pg`)**.
-3. **Tầng Truy cập dữ liệu (Repositories):** Đóng gói toàn bộ thao tác tương tác CSDL, bao gồm câu lệnh SQL CRUD và quản lý giao dịch Transaction (`BEGIN ... COMMIT / ROLLBACK`) khi ghi nhận chi phí và chia tiền.
+![Kiến trúc hệ thống VNU Living & Expense Hub - Phase 2](./docs/architecture.svg)
+
+### Các mẫu thiết kế & ánh xạ Thuộc tính chất lượng (Quality Attributes)
+
+| Mẫu kiến trúc / Cơ chế | Vị trí cài đặt | Thuộc tính chất lượng & Mục tiêu |
+| :--- | :--- | :--- |
+| **3-Tier Clean Architecture** | `controllers/` → `services/` → `repositories/` | **Modifiability & Testability:** Tách biệt hoàn toàn HTTP, Business Logic thuần và SQL. Tầng Service không import Express hay `pg`. |
+| **Repository Pattern** | `backend/src/repositories/*.js` | **Maintainability & Testability:** Đóng gói truy vấn SQL, quản lý Transaction (`BEGIN / COMMIT / ROLLBACK`), gom truy vấn tránh N+1 (`findAllRelationshipsForUser`). |
+| **Strategy + Factory Pattern** | `backend/src/strategies/splitStrategy.js` | **Modifiability (Open/Closed):** Interface `ISplitStrategy` & `SplitStrategyFactory` tách riêng `EqualSplitStrategy`, `CustomSplitStrategy`, `MeteredSplitStrategy`. |
+| **Cache-Aside Pattern (Redis)** | `backend/src/config/redis.js`, `expenseService.js` | **Performance & Scalability:** Cache bảng công nợ `room:{roomId}:balances` (`TTL = 300s`), tự động invalidate khi tạo/sửa/xóa hóa đơn, fallback an toàn về PostgreSQL khi Redis tắt. |
+| **Optimistic Locking** | `expenses.version`, `expenseRepository.js` | **Data Integrity:** Kiểm tra cột `version` trong câu lệnh `UPDATE ... WHERE version = $7`, trả HTTP `409 OPTIMISTIC_LOCK_CONFLICT` khi có ghi đè đồng thời. |
+| **Pipes & Filters (Middleware Pipeline)** | `backend/src/middlewares/rateLimiter.js`, `authMiddleware.js` | **Security & Availability:** Chặn brute-force đăng nhập (`10 req/phút`) và chống crawl/spam ghép phòng (`40 req/phút`) với chuẩn header `RateLimit-*` và HTTP `429`, kết hợp xác thực JWT. |
+| **Mutual Privacy Gate** | `backend/src/services/roommateService.js` | **Security & Privacy:** Ẩn thông tin liên hệ nhạy cảm ở tầng nghiệp vụ cho tới khi trạng thái kết nối là `ACCEPTED`. |
 
 ---
-<img width="1755" height="462" alt="1791284098340_4420873897252393186_g4670334134159927144_2bbee17334b073494170a9057c72267f" src="https://github.com/user-attachments/assets/27d613b4-3a2b-45a9-9fe1-cab8538b7fd5" />
 
+## 4. Công nghệ & Hạ tầng triển khai
 
+Hệ thống được đóng gói qua Docker Compose gồm **4 container** độc lập kèm `healthcheck`:
 
+- **Frontend (`vnu_living_frontend` — Port `80`):** React 19, TypeScript, Vite 7 (build trên Node 22 Alpine), phục vụ qua Nginx và Reverse Proxy `/api/*` sang Backend.
+- **Backend (`vnu_living_backend` — Port `5000` → container `3000`):** Node.js, Express, `pg`, `redis`, `jsonwebtoken`, `bcryptjs`, Swagger UI (`swagger-ui-express`).
+- **Database (`vnu_living_postgres` — Port `5433` → container `5432`):** PostgreSQL 15 Alpine, tự động khởi tạo schema và migration Phase 2 (`init.sql`).
+- **Cache (`vnu_living_redis` — Port `6379`):** Redis 7 Alpine.
 
-## 📁 4. Cấu trúc thư mục
+---
+
+## 5. Cấu trúc thư mục
 
 ```text
 phongtroproject/
-├── backend/                       # Mã nguồn Backend API (Express.js)
+├── backend/
 │   ├── src/
-│   │   ├── config/                # Cấu hình Database Pool & JWT
-│   │   ├── controllers/           # [TẦNG 1] Bộ điều khiển API (HTTP Request/Response)
-│   │   ├── services/              # [TẦNG 2] Nghiệp vụ ứng dụng (Pure Business Logic)
-│   │   ├── repositories/          # [TẦNG 3] Tầng truy cập dữ liệu (SQL DAL / Repository)
-│   │   ├── docs/                  # Đặc tả OpenAPI 3.0 (swagger.json)
-│   │   ├── database/              # Script khởi tạo SQL & Seed dữ liệu mẫu
-│   │   ├── middlewares/           # Middleware xác thực JWT & Global Error Handler
-│   │   ├── routes/                # Định tuyến REST API
-│   │   ├── utils/                 # Utility AppError
-│   │   ├── app.js                 # Cấu hình Express app & Swagger UI
-│   │   └── server.js              # Entrypoint khởi chạy server
+│   │   ├── config/                # PostgreSQL Pool (retry), JWT, Redis Client (graceful fallback)
+│   │   ├── controllers/           # [Layer 1] Auth, User, Roommate, Room, Expense Controllers
+│   │   ├── services/              # [Layer 2] Pure Business Logic & matchingAlgorithm.js
+│   │   ├── strategies/            # Strategy Pattern (ISplitStrategy: Equal, Custom, Metered)
+│   │   ├── repositories/          # [Layer 3] PostgreSQL Data Access Layer (Repository Pattern)
+│   │   ├── middlewares/           # JWT Auth (authenticate/optional), Rate Limiter, Error Handler
+│   │   ├── routes/                # RESTful Routes (/auth, /users, /roommates, /matching, /rooms)
+│   │   ├── utils/                 # Min-Cash-Flow & VietQR (debtSimplifier.js), AppError
+│   │   ├── database/              # Schema migration (init.sql) & Seed Data (seed.js)
+│   │   └── docs/                  # Đặc tả OpenAPI 3.0 (swagger.json)
 │   ├── Dockerfile
-│   └── package.json
-├── vnu-living-frontend/           # Mã nguồn Frontend (React + Vite + TypeScript)
+│   └── .dockerignore
+├── vnu-living-frontend/
 │   ├── src/
-│   │   ├── components/            # Layout, PageHeader, Sidebar
-│   │   ├── pages/                 # Login, Register, Profile, Roommates, Room, Expenses
-│   │   └── services/              # API client kết nối trực tiếp Backend
-│   ├── Dockerfile                 # Multi-stage build Nginx production
+│   │   ├── pages/                 # Baseline pages (Auth, Onboarding, Profile, Room, Dashboard)
+│   │   ├── phase2/                # Phase 2 UI (MatchingPage, ExpensesPage, VietQR, Mock/Real API)
+│   │   └── services/              # HTTP API client
+│   ├── scripts/test-phase2.mjs    # Automated Phase 2 Frontend & Contract tests
+│   ├── Dockerfile                 # Multi-stage build (Node 22 -> Nginx, VITE_PHASE2_MODE=real)
 │   ├── nginx.conf
-│   └── vite.config.ts
-├── load_tests/                    # [YÊU CẦU PHA 1] Kiểm thử tải trên Kaggle CPU
-│   ├── load_test.py               # Script kiểm thử tải đa luồng đo RPS & Latency
-│   └── README_KAGGLE.md           # Hướng dẫn chi tiết chạy benchmark trên Kaggle
-├── docs/                          # Database Schema SQL phục vụ Docker mount
-│   └── db-schema-phase1.sql
-├── docker-compose.yml             # Docker Compose phối hợp 3 services
-├── API_CONTRACT.md                # Đặc tả chi tiết chuẩn RESTful API
-└── README.md                      # Hướng dẫn dự án
+│   └── .dockerignore
+├── load_tests/
+│   ├── load_test.py               # Phase 1 baseline load tester
+│   └── phase2/                    # Phase 2 architecture tests, Kaggle notebook, CSV/JSON & charts
+├── docs/
+│   ├── architecture.svg           # Sơ đồ kiến trúc hệ thống Phase 2
+│   ├── PHASE2_PLAN.md             # Kế hoạch nâng cấp & phân công Phase 2
+│   ├── PHASE2_TEST_REPORT.md      # Báo cáo kiểm thử kiến trúc & benchmark Kaggle CPU Phase 2
+│   └── db-schema-phase1.sql       # Schema SQL khởi tạo ban đầu cho PostgreSQL container
+├── docker-compose.yml             # Triển khai 4 container (Postgres, Redis, Backend, Frontend)
+├── API_CONTRACT.md                # Đặc tả chi tiết hợp đồng REST API
+└── README.md
 ```
 
 ---
 
-## 🚀 5. Hướng dẫn khởi chạy hệ thống
+## 6. Hướng dẫn khởi chạy hệ thống
 
-### Cách 1: Chạy toàn bộ hệ thống bằng Docker Compose (Khuyên dùng)
-> Yêu cầu: Đã cài đặt và khởi động **Docker Desktop**.
+### Cách 1: Chạy Full-Stack bằng Docker Compose (Khuyên dùng)
 
-1. **Khởi chạy cả 3 dịch vụ (Database, Backend API, Frontend Web):**
+Yêu cầu đã bật **Docker Desktop**.
+
+1. **Build và khởi động cả 4 container (`postgres_db`, `redis`, `backend`, `frontend`):**
    ```bash
    docker compose up --build -d
    ```
-
-2. **Kiểm tra trạng thái các container:**
+2. **Nạp dữ liệu mẫu (Seed Data — tài khoản, hồ sơ, thông tin ngân hàng VietQR, phòng mẫu):**
    ```bash
-   docker compose ps
+   docker exec -it vnu_living_backend npm run seed
    ```
-
-3. **Nạp dữ liệu mẫu (Seed Data) vào CSDL:**
-   ```bash
-   docker compose exec backend npm run seed
-   ```
-
-4. **Truy cập ứng dụng & Tài liệu:**
-   * **Giao diện Web Frontend:** `http://localhost` (hoặc `http://localhost:80`)
-   * **Tài liệu Swagger UI (OpenAPI):** `http://localhost:5000/api/docs`
-   * **OpenAPI Raw JSON:** `http://localhost:5000/api/docs.json`
-   * **Backend API Root:** `http://localhost:5000/api`
-   * **Health Check API:** `http://localhost:5000/api/health`
-
-5. **Dừng toàn bộ hệ thống:**
+3. **Truy cập ứng dụng:**
+   - **Ứng dụng Web (Front-End):** `http://localhost`
+   - **Tài liệu API tương tác (Swagger UI):** `http://localhost:5000/api/docs`
+   - **OpenAPI JSON:** `http://localhost:5000/api/docs.json`
+   - **Health Check:** `http://localhost:5000/api/health`
+4. **Dừng hệ thống:**
    ```bash
    docker compose down
    ```
 
----
+### Cách 2: Chạy phát triển cục bộ (Local Development)
 
-### Cách 2: Chạy chế độ Phát triển (Local Development)
-
-#### Bước 1: Khởi động Database PostgreSQL bằng Docker
-```bash
-docker compose up -d postgres_db
-```
-*(PostgreSQL Docker được mở tại cổng **`5433`** để tránh xung đột với PostgreSQL cục bộ trên máy).*
-
-#### Bước 2: Chạy Backend (Terminal 1)
-```bash
-cd backend
-npm install
-npm run seed    # Nạp dữ liệu mẫu
-npm run dev     # Khởi động server API tại http://localhost:5000
-```
-* Xem tài liệu Swagger UI tại: `http://localhost:5000/api/docs`
-
-#### Bước 3: Chạy Frontend (Terminal 2)
-```bash
-cd vnu-living-frontend
-npm install
-npm run dev     # Khởi động giao diện web tại http://localhost:5173
-```
-👉 Mở trình duyệt tại: **`http://localhost:5173`**
+- **Chạy hạ tầng DB + Redis:**
+  ```bash
+  docker compose up -d postgres_db redis
+  ```
+- **Chạy Back-End:**
+  ```bash
+  cd backend
+  npm install
+  npm run seed
+  npm run dev
+  ```
+- **Chạy Front-End (kết nối API thật):**
+  ```bash
+  cd vnu-living-frontend
+  npm install
+  npm run dev:phase2:real
+  ```
+- **Chạy nhanh Front-End chế độ Mock (không cần Backend/DB):**
+  ```bash
+  cd vnu-living-frontend
+  npm run dev:phase2
+  ```
 
 ---
 
-## 🧪 6. Kiểm thử tải trên Kaggle CPU
+## 7. Kiểm thử kiến trúc & Kết quả Benchmark (Kaggle CPU)
 
-Nhóm đã xây dựng bộ kịch bản kiểm thử tải độc lập tại thư mục [load_tests](./load_tests/):
-1. Đọc hướng dẫn chi tiết tại [load_tests/README_KAGGLE.md](./load_tests/README_KAGGLE.md).
-2. Chạy nhanh kịch bản kiểm thử:
-   ```bash
-   python load_tests/load_test.py
-   ```
-3. Script sẽ đo lường:
-   * **Throughput:** Số lượng yêu cầu xử lý mỗi giây (RPS).
-   * **Phân vị độ trễ (Percentiles):** Mean, P50, P95, P99 dưới mức tải đồng thời cao.
+Toàn bộ báo cáo chi tiết, phương pháp đo và dữ liệu tái lập được lưu tại **[docs/PHASE2_TEST_REPORT.md](./docs/PHASE2_TEST_REPORT.md)** và thư mục **[load_tests/phase2/](./load_tests/phase2/)**.
 
----
+### Tóm tắt kết quả thực nghiệm (Commit baseline Phase 2: `127df76`)
 
-## 🔑 7. Tài khoản kiểm thử (Seed Data)
+| Hạng mục kiểm thử | Kết quả đạt được |
+| :--- | :--- |
+| **Kiểm thử tự động kiến trúc (`phase2-architecture-test.mjs`)** | **10/10 PASS** (Rate Limit Login/Matching, Min-Cash-Flow, VietQR URL, Cache Hit/Miss/Invalidate trên Create–Update–Delete, Optimistic Lock `200`/`409`) |
+| **Benchmark tải chính (Kaggle CPU — 4 vCPU, 30 GiB RAM)** | **135 lượt đo**, **125.285 requests** (`125.250` HTTP `200`, `35` HTTP `429` chủ đích, **0 lỗi 5xx / lỗi kết nối**) |
+| **Hiệu quả Redis Cache-Aside (Goodput trên 10 cấu hình)** | Tăng **+16,75% đến +101,15%** ở mọi mức đồng thời (1 → 100 worker) |
+| **Cấu hình tiêu biểu (1.000 hóa đơn, 25 worker)** | Goodput tăng `442,45 → 773,94 RPS` (**+74,92%**); P50 giảm **52,03%** (`54,47 → 26,13 ms`); P95 giảm **17,93%** (`79,89 → 65,57 ms`) |
+| **Đo riêng Cold Miss vs. Next Hit (1.000 hóa đơn)** | Độ trễ trung vị giảm `9,11 ms → 3,60 ms` (**−60,52%**) |
+| **Rút gọn công nợ Min-Cash-Flow (dữ liệu tổng hợp)** | Rút gọn `4 → 1` giao dịch (**−75%** số lần chuyển khoản) |
 
-Sau khi chạy lệnh `npm run seed`, hệ thống đã chuẩn bị sẵn các tài khoản mẫu:
+> **Cập nhật sau báo cáo (Commit `711bbdf`):** Đã khắc phục lỗi `BUG-01` (đồng bộ FE–BE cho phép gửi lại lời mời sau khi bị `REJECTED` và kiểm tra trùng lời mời 2 chiều khi `PENDING`/`ACCEPTED`) và bổ sung kiểm tra xác thực tổng tiền `METERED` phía server.
 
-| Email sinh viên | Mật khẩu | Họ và tên | Cơ sở |
-| :--- | :--- | :--- | :--- |
-| `student1@vnu.edu.vn` | `Password123@` | Nguyễn Văn A | Hòa Lạc |
-| `student2@vnu.edu.vn` | `Password123@` | Trần Văn B | Hòa Lạc |
-| `student3@vnu.edu.vn` | `Password123@` | Lê Thị C | Hòa Lạc |
-| `student4@vnu.edu.vn` | `Password123@` | Phạm Văn D | Nội thành |
-| `student5@vnu.edu.vn` | `Password123@` | Hoàng Minh E | Nội thành |
+### Biểu đồ đối chứng Redis ON vs. OFF (1.000 hóa đơn — Kaggle CPU)
+
+| Goodput (RPS) | Độ trễ P95 (ms) |
+| :---: | :---: |
+| ![Goodput 1000 expenses](./load_tests/phase2/results/charts/goodput_1000.png) | ![P95 Latency 1000 expenses](./load_tests/phase2/results/charts/p95_ms_1000.png) |
 
 ---
 
-## 📡 8. Danh mục Endpoints & Chuẩn RESTful (OpenAPI/Swagger)
+## 8. Tài khoản kiểm thử mẫu (Seed Data)
 
-Toàn bộ API có tài liệu tương tác trực quan tại **`http://localhost:5000/api/docs`**:
+Mật khẩu chung cho toàn bộ tài khoản mẫu: **`Password123@`**
 
-* **Xác thực:**
-  * `POST /api/auth/register` - Đăng ký tài khoản sinh viên `@vnu.edu.vn`
-  * `POST /api/auth/login` - Đăng nhập nhận JWT
-* **Người dùng & Hồ sơ:**
-  * `GET  /api/users/me` - Lấy thông tin cá nhân kèm profile
-  * `PUT  /api/users/profile` - Cập nhật thói quen & hồ sơ sinh viên
-* **Tìm bạn cùng phòng:**
-  * `GET  /api/roommates` - Tìm bạn cùng phòng (bộ lọc campus, faculty, cohort)
-  * `POST /api/roommates/requests` - Gửi lời mời ghép phòng
-  * `GET  /api/roommates/requests` - Xem danh sách lời mời (Received / Sent)
-  * `PUT  /api/roommates/requests/:id` - Chấp nhận / từ chối lời mời
-* **Quản lý phòng:**
-  * `POST /api/rooms` - Tạo phòng trọ / KTX mới (vai trò ADMIN)
-  * `GET  /api/rooms/my-room` - Xem phòng hiện tại & thành viên
-  * `PUT  /api/rooms/:roomId` - Chỉnh sửa thông tin phòng
-  * `DELETE /api/rooms/:roomId` - Giải tán / Xóa phòng trọ (Thỏa mãn yêu cầu method DELETE)
-  * `POST /api/rooms/:roomId/members` - Mời bạn cùng phòng bằng email
-  * `POST /api/rooms/:roomId/leave` - Rời phòng
-* **Chi tiêu & Chia tiền (Equal Split):**
-  * `POST /api/rooms/:roomId/expenses` - Thêm hóa đơn chi phí (tự động chia đều)
-  * `GET  /api/rooms/:roomId/expenses` - Danh sách chi phí phòng
-  * `GET  /api/rooms/:roomId/balances` - Bảng cân đối công nợ bù trừ netBalance
+| Email sinh viên | Họ và tên | Cơ sở | Khu vực / Tòa | Trạng thái phòng mẫu |
+| :--- | :--- | :--- | :--- | :--- |
+| `student1@vnu.edu.vn` | Nguyễn Văn A | Hòa Lạc | Dom A | Phòng 301 (ADMIN) |
+| `student2@vnu.edu.vn` | Trần Văn B | Hòa Lạc | Tòa A2 | Phòng 301 (MEMBER) |
+| `student3@vnu.edu.vn` | Lê Thị C | Hòa Lạc | Tòa A1 | Chưa vào phòng |
+| `student4@vnu.edu.vn` | Phạm Văn D | Nội thành | Cầu Giấy | Chưa vào phòng |
+| `student5@vnu.edu.vn` | Hoàng Minh E | Nội thành | Nam Từ Liêm | Chưa vào phòng |
+
+---
+
+## 9. Danh mục REST API chính
+
+Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)** hoặc Swagger UI tại `http://localhost:5000/api/docs`.
+
+- **Xác thực (Auth):**
+  - `POST /api/auth/register` — Đăng ký tài khoản email `@vnu.edu.vn`
+  - `POST /api/auth/login` — Đăng nhập nhận JWT *(Rate Limit: 10 req/phút)*
+- **Người dùng & Hồ sơ (Users & Profile):**
+  - `GET /api/users/me` — Lấy thông tin tài khoản và hồ sơ thói quen
+  - `PUT /api/users/profile` — Cập nhật hồ sơ lối sống, tòa KTX/quận, liên hệ
+- **Ghép bạn cùng phòng (Matching — Rate Limit: 40 req/phút):**
+  - `GET /api/roommates` *(hoặc `/api/matching`)* — Danh sách ứng viên xếp hạng theo điểm tương thích, lọc theo `campus`, `dormBuilding`, `district`, `radiusKm`, áp dụng Mutual Privacy Gate
+  - `POST /api/matching/requests` *(hoặc `/api/roommates/requests`)* — Gửi / gửi lại lời mời kết nối
+  - `GET /api/matching/requests` — Danh sách lời mời đã nhận (`received`) và đã gửi (`sent`)
+  - `PUT /api/matching/requests/:id` — Phản hồi lời mời (`ACCEPT` / `REJECT`)
+- **Quản lý phòng (Rooms):**
+  - `POST /api/rooms` | `GET /api/rooms/my-room` | `PUT /api/rooms/:roomId` | `DELETE /api/rooms/:roomId`
+  - `POST /api/rooms/:roomId/members` | `GET /api/rooms/:roomId/invitations` | `POST /api/rooms/:roomId/leave`
+- **Chi tiêu & Công nợ (Expenses):**
+  - `POST /api/rooms/:roomId/expenses` — Tạo hóa đơn theo Strategy Pattern (`EQUAL`, `CUSTOM`, `METERED`) & xóa Redis cache
+  - `GET /api/rooms/:roomId/expenses` — Danh sách hóa đơn kèm `splitStrategy` và `version`
+  - `PUT /api/rooms/:roomId/expenses/:expenseId` — Cập nhật hóa đơn với Optimistic Locking (`version` → `409 Conflict` nếu xung đột)
+  - `DELETE /api/rooms/:roomId/expenses/:expenseId` — Xóa hóa đơn & xóa Redis cache
+  - `GET /api/rooms/:roomId/balances` — Bảng cân đối công nợ (Redis Cache-Aside + Min-Cash-Flow + VietQR `settlementTransactions`)
+- **Giám sát hệ thống:**
+  - `GET /api/health` — Kiểm tra trạng thái hoạt động API
