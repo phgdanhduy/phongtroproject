@@ -1,5 +1,5 @@
 /**
- * Thuật toán tính độ tương đồng không gian vector (Weighted Cosine Similarity)
+ * Thuật toán tính điểm tương đồng lối sống có trọng số (Weighted Feature Similarity)
  * Phục vụ phân hệ Ghép bạn cùng phòng (Matching Domain)
  * Môn: Kiến trúc phần mềm - Giảng viên: Võ Đình Hiếu
  */

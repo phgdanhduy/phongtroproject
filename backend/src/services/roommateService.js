@@ -6,9 +6,9 @@ const { calculateCompatibility } = require('./matchingAlgorithm');
 const { AppError } = require('../utils/errors');
 
 function maskPhoneNumber(phone) {
-  if (!phone) return '0987*** (Chấp nhận ghép để xem)';
+  if (!phone) return null;
   const cleaned = String(phone).trim();
-  if (cleaned.length <= 4) return '0987*** (Chấp nhận ghép để xem)';
+  if (cleaned.length <= 4) return '**** (Chấp nhận ghép để xem)';
   return `${cleaned.substring(0, 4)}*** (Chấp nhận ghép để xem)`;
 }
 
@@ -44,7 +44,7 @@ async function getRoommates({ campus, faculty, cohort, dormBuilding, district, r
   });
 
   const candidates = candidateRows.map(row => {
-    // 1. Tính toán điểm tương thích lối sống theo Weighted Cosine Similarity
+    // 1. Tính toán điểm tương thích lối sống theo Weighted Feature Similarity
     const score = currentUserProfile
       ? calculateCompatibility(currentUserProfile, row)
       : 75;
@@ -54,8 +54,8 @@ async function getRoommates({ campus, faculty, cohort, dormBuilding, district, r
     const isUnlocked = matchStatus === 'ACCEPTED';
 
     const contact = {
-      phone: isUnlocked ? (row.phone || '0987654321') : maskPhoneNumber(row.phone),
-      zalo: isUnlocked ? (row.zalo || '0987654321') : null,
+      phone: isUnlocked ? (row.phone || null) : maskPhoneNumber(row.phone),
+      zalo: isUnlocked ? (row.zalo || null) : null,
       isUnlocked
     };
 
@@ -162,8 +162,8 @@ async function getRequests(currentUserId) {
       roomId: r.roomId,
       roomName: r.roomName,
       contact: {
-        phone: isUnlocked ? (r.senderPhone || '0912345678') : maskPhoneNumber(r.senderPhone),
-        zalo: isUnlocked ? (r.senderZalo || '0912345678') : null,
+        phone: isUnlocked ? (r.senderPhone || null) : maskPhoneNumber(r.senderPhone),
+        zalo: isUnlocked ? (r.senderZalo || null) : null,
         isUnlocked
       }
     };
@@ -185,8 +185,8 @@ async function getRequests(currentUserId) {
       roomId: s.roomId,
       roomName: s.roomName,
       contact: {
-        phone: isUnlocked ? (s.receiverPhone || '0987654321') : maskPhoneNumber(s.receiverPhone),
-        zalo: isUnlocked ? (s.receiverZalo || '0987654321') : null,
+        phone: isUnlocked ? (s.receiverPhone || null) : maskPhoneNumber(s.receiverPhone),
+        zalo: isUnlocked ? (s.receiverZalo || null) : null,
         isUnlocked
       }
     };

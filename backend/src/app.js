@@ -39,7 +39,7 @@ app.get('/', (req, res) => {
     docs: '/api/docs',
     spec: '/api/docs.json',
     health: '/api/health',
-    version: '1.0.0-baseline'
+    version: '2.0.0'
   });
 });
 
