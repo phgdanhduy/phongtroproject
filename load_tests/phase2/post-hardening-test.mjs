@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
+
+const { SplitStrategyFactory } = require('../../backend/src/strategies/splitStrategy');
+const roommateRequestRepo = require('../../backend/src/repositories/roommateRequestRepository');
+const profileRepo = require('../../backend/src/repositories/profileRepository');
+const userRepo = require('../../backend/src/repositories/userRepository');
+const roomRepo = require('../../backend/src/repositories/roomRepository');
+const roommateService = require('../../backend/src/services/roommateService');
+const { createRateLimiter } = require('../../backend/src/middlewares/rateLimiter');
+const metrics = require('../../backend/src/utils/metrics');
+const app = require('../../backend/src/app');
+
+const results = [];
+
+async function runTest(id, description, fn) {
+  const start = performance.now();
+  try {
+    const details = await fn();
+    const durationMs = Number((performance.now() - start).toFixed(2));
+    results.push({ id, description, status: 'PASS', durationMs, details });
+    console.log(`PASS [${id}] (${durationMs} ms) - ${description}`);
+  } catch (err) {
+    const durationMs = Number((performance.now() - start).toFixed(2));
+    results.push({ id, description, status: 'FAIL', durationMs, error: err.message });
+    console.error(`FAIL [${id}] - ${description}:`, err.message);
+    throw err;
+  }
+}
+
+function createMockRes() {
+  const headers = {};
+  let statusCode = 200;
+  let body = null;
+  return {
+    headers,
+    get statusCode() { return statusCode; },
+    get body() { return body; },
+    setHeader(k, v) { headers[k] = v; },
+    status(code) { statusCode = code; return this; },
+    json(payload) { body = payload; return this; },
+  };
+}
+
+async function main() {
+  metrics.resetMetrics();
+
+  await runTest('HARDEN01-BUG01-RESEND', 'Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED', async () => {
+    userRepo.findById = async (id) => ({ id, fullName: `User ${id}` });
+    roomRepo.findMemberAnyRoom = async () => null;
+    roommateRequestRepo.create = async (data) => ({ id: 101, ...data });
+
+    roommateRequestRepo.findActiveRelationshipBetween = async () => null;
+    const resent = await roommateService.createRequest(1, { receiverId: 2, message: 'Gửi lại lời mời' });
+    assert.equal(resent.data.status, 'PENDING');
+
+    roommateRequestRepo.findActiveRelationshipBetween = async () => ({ id: 10, senderId: 1, receiverId: 2, status: 'PENDING' });
+    await assert.rejects(() => roommateService.createRequest(1, { receiverId: 2 }), (e) => e.errorCode === 'REQUEST_ALREADY_PENDING');
+
+    roommateRequestRepo.findActiveRelationshipBetween = async () => ({ id: 11, senderId: 2, receiverId: 1, status: 'PENDING' });
+    await assert.rejects(() => roommateService.createRequest(1, { receiverId: 2 }), (e) => e.errorCode === 'REQUEST_ALREADY_PENDING');
+
+    roommateRequestRepo.findActiveRelationshipBetween = async () => ({ id: 12, senderId: 2, receiverId: 1, status: 'ACCEPTED' });
+    await assert.rejects(() => roommateService.createRequest(1, { receiverId: 2 }), (e) => e.errorCode === 'ALREADY_MATCHED');
+
+    return { resendAfterRejected: 'ALLOWED', bidirectionalPending: 'BLOCKED', alreadyMatched: 'BLOCKED' };
+  });
+
+  await runTest('HARDEN02-PRIVACY-NULL', 'Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo', async () => {
+    profileRepo.findRoommates = async () => [
+      { userId: 2, fullName: 'No Contact', campus: 'HOA_LAC', phone: null, zalo: null },
+      { userId: 3, fullName: 'Masked Contact', campus: 'HOA_LAC', phone: '0912345678', zalo: '0912345678' },
+    ];
+    profileRepo.findByUserId = async () => ({ userId: 1, campus: 'HOA_LAC' });
+    roommateRequestRepo.findAllRelationshipsForUser = async () => new Map([[2, 'ACCEPTED'], [3, 'NONE']]);
+
+    const list = await roommateService.getRoommates({ currentUserId: 1 });
+    const u2 = list.find((c) => c.userId === 2);
+    const u3 = list.find((c) => c.userId === 3);
+
+    assert.equal(u2.contact.isUnlocked, true);
+    assert.equal(u2.contact.phone, null);
+    assert.equal(u2.contact.zalo, null);
+    assert.equal(u3.contact.isUnlocked, false);
+    assert.ok(u3.contact.phone.startsWith('0912***'));
+    assert.equal(u3.contact.zalo, null);
+
+    return { unlockedMissingPhone: u2.contact.phone, lockedMaskedPhone: u3.contact.phone };
+  });
+
+  await runTest('HARDEN03-METERED-VALIDATE', 'Server-side METERED validation rejects tampered totalAmount', async () => {
+    const metered = SplitStrategyFactory.getStrategy('METERED');
+    const members = [{ userId: 1 }, { userId: 2 }];
+    const valid = metered.calculate(450000, members, {
+      meterDetails: { oldReading: 120, newReading: 220, unitPrice: 4500 },
+    });
+    assert.equal(valid[0].splitAmount + valid[1].splitAmount, 450000);
+
+    let rejectedMessage = null;
+    try {
+      metered.calculate(500000, members, {
+        meterDetails: { oldReading: 120, newReading: 220, unitPrice: 4500 },
+      });
+    } catch (e) {
+      rejectedMessage = e.message;
+    }
+    assert.ok(rejectedMessage && rejectedMessage.includes('không khớp'));
+
+    return { validTotal: 450000, tamperedTotal: 500000, rejectedMessage };
+  });
+
+  await runTest('HARDEN04-RATELIMIT-MEMORY-FALLBACK', 'Rate Limiter falls back to memory Map when Redis is offline and blocks > max with HTTP 429', async () => {
+    const limiter = createRateLimiter({ scope: 'test_mem', windowMs: 60000, max: 3 });
+    let passed = 0;
+    let blocked = 0;
+    let lastStore = null;
+
+    for (let i = 0; i < 5; i++) {
+      const req = { ip: '10.0.0.1' };
+      const res = createMockRes();
+      let nextCalled = false;
+      await limiter(req, res, () => { nextCalled = true; });
+      lastStore = res.headers['X-RateLimit-Store'];
+      if (nextCalled) passed += 1;
+      else if (res.statusCode === 429) blocked += 1;
+    }
+
+    assert.equal(passed, 3);
+    assert.equal(blocked, 2);
+    assert.equal(lastStore, 'memory');
+
+    return { store: lastStore, passed, blocked };
+  });
+
+  await runTest('HARDEN05-METRICS-OBSERVABILITY', 'GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters', async () => {
+    metrics.recordCacheMiss();
+    metrics.recordCacheHit();
+    metrics.recordCacheHit();
+    metrics.recordCacheInvalidation();
+    metrics.recordOptimisticLockConflict();
+
+    const server = app.listen(0);
+    const port = server.address().port;
+    try {
+      const healthRes = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json());
+      assert.equal(healthRes.success, true);
+
+      const metricsRes = await fetch(`http://127.0.0.1:${port}/api/metrics`).then((r) => r.json());
+      assert.equal(metricsRes.success, true);
+      assert.equal(metricsRes.data.cache.hits, 2);
+      assert.equal(metricsRes.data.cache.misses, 1);
+      assert.equal(metricsRes.data.cache.invalidations, 1);
+      assert.equal(metricsRes.data.cache.hitRatePercent, 66.67);
+      assert.equal(metricsRes.data.security.rateLimitBlocked, 2);
+      assert.equal(metricsRes.data.integrity.optimisticLockConflicts, 1);
+      assert.ok(metricsRes.data.http.totalRequests >= 1);
+
+      return metricsRes.data;
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  await runTest('HARDEN06-LOCKFILE-REDIS', 'backend/package-lock.json includes redis dependency for reproducible npm ci', async () => {
+    const lock = require('../../backend/package-lock.json');
+    const redisPkg = lock.packages?.['node_modules/redis'];
+    assert.ok(redisPkg && redisPkg.version);
+    return { redisVersionInLockfile: redisPkg.version };
+  });
+
+  const summary = {
+    executedAt: new Date().toISOString(),
+    nodeVersion: process.version,
+    totalTests: results.length,
+    passed: results.filter((r) => r.status === 'PASS').length,
+    failed: results.filter((r) => r.status === 'FAIL').length,
+    tests: results,
+  };
+
+  const outPath = path.join(__dirname, 'results', 'post_hardening_results.json');
+  fs.writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  console.log(`\nSaved verification results to ${outPath}`);
+  console.log(`SUMMARY: ${summary.passed}/${summary.totalTests} PASS, ${summary.failed} FAIL`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -528,3 +528,74 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
     }
   }
   ```
+
+### 8.5. Cập nhật hóa đơn với Khóa lạc quan (`PUT /rooms/:roomId/expenses/:expenseId`)
+* **Mục đích:** Chống ghi đè đồng thời (Lost Update) bằng cột `version`. Tự động xóa cache Redis công nợ phòng sau khi cập nhật thành công.
+* **Request Body:**
+  ```json
+  {
+    "title": "Tiền điện tháng 11 (cập nhật)",
+    "amount": 450000,
+    "category": "ELECTRICITY",
+    "splitStrategy": "EQUAL",
+    "version": 1
+  }
+  ```
+* **Response (200 OK):** Trả về hóa đơn đã cập nhật kèm `version` mới (`version + 1`).
+* **Response (409 Conflict):** Trả về khi `version` không khớp bản ghi hiện tại:
+  ```json
+  {
+    "success": false,
+    "message": "Dữ liệu hóa đơn đã bị thành viên khác chỉnh sửa trước đó. Vui lòng tải lại trang và thử lại.",
+    "error": "OPTIMISTIC_LOCK_CONFLICT"
+  }
+  ```
+
+### 8.6. Xóa hóa đơn (`DELETE /rooms/:roomId/expenses/:expenseId`)
+* **Mục đích:** Xóa khoản chi tiêu thuộc phòng và tự động vô hiệu hóa (invalidate) cache công nợ Redis (`room:{roomId}:balances`).
+* **Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "message": "Xóa khoản chi tiêu thành công",
+    "data": { "deletedId": 2 }
+  }
+  ```
+
+### 8.7. Giám sát vận hành — Observability Metrics (`GET /metrics`)
+* **Mục đích:** Cung cấp chỉ số runtime phục vụ giám sát kiến trúc (HTTP traffic, tỷ lệ Redis Cache Hit/Miss, số lần chặn `429 Rate Limit`, số lần chặn `409 Optimistic Lock`, trạng thái kết nối Redis và bộ nhớ tiến trình).
+* **Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "startedAt": "2026-12-06T10:00:00.000Z",
+      "uptimeSeconds": 124,
+      "redisConnected": true,
+      "http": {
+        "totalRequests": 58,
+        "avgLatencyMs": 4.21,
+        "statusCounts": { "2xx": 55, "3xx": 0, "4xx": 3, "5xx": 0 }
+      },
+      "cache": {
+        "hits": 20,
+        "misses": 4,
+        "invalidations": 2,
+        "hitRatePercent": 83.33
+      },
+      "security": {
+        "rateLimitBlocked": 2,
+        "rateLimitRedisHits": 12,
+        "rateLimitMemoryFallbacks": 0
+      },
+      "integrity": {
+        "optimisticLockConflicts": 1
+      },
+      "process": {
+        "memoryRssMB": 68.5,
+        "heapUsedMB": 24.12
+      }
+    }
+  }
+  ```
+* **Lưu ý Distributed Rate Limiting:** Các endpoint `/auth/login` (`10 req/phút`) và `/roommates`, `/matching/*` (`40 req/phút`) sử dụng bộ đếm phân tán Redis (`INCR` + `EXPIRE`) kèm fallback tự động về RAM khi Redis tắt; response trả kèm header `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` và `X-RateLimit-Store: redis | memory`.

@@ -1153,6 +1153,19 @@
           }
         }
       }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Hệ thống (System)"
+        ],
+        "summary": "Observability Metrics (HTTP traffic, Redis Cache Hit/Miss, Rate Limit 429, Optimistic Lock 409)",
+        "responses": {
+          "200": {
+            "description": "Trả về snapshot các chỉ số vận hành hiện tại của Backend"
+          }
+        }
+      }
     }
   }
 }

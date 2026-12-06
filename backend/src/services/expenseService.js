@@ -3,6 +3,7 @@ const roomRepository = require('../repositories/roomRepository');
 const { SplitStrategyFactory } = require('../strategies/splitStrategy');
 const { simplifyDebtsWithVietQR } = require('../utils/debtSimplifier');
 const { getCache, setCache, deleteCache } = require('../config/redis');
+const metrics = require('../utils/metrics');
 const { AppError } = require('../utils/errors');
 
 const getBalanceCacheKey = (roomId) => `room:${roomId}:balances`;
@@ -63,6 +64,7 @@ async function createExpense(currentUserId, roomId, {
 
   // Invalidate cache công nợ phòng sau khi phát sinh hóa đơn mới
   await deleteCache(getBalanceCacheKey(roomId));
+  metrics.recordCacheInvalidation();
 
   return {
     ...newExpense,
@@ -132,6 +134,7 @@ async function updateExpense(currentUserId, roomId, expenseId, {
 
   // Invalidate cache công nợ
   await deleteCache(getBalanceCacheKey(roomId));
+  metrics.recordCacheInvalidation();
 
   return {
     ...updatedExpense,
@@ -183,11 +186,14 @@ async function getBalances(currentUserId, roomId) {
   // Bước 1 (Cache-Aside): Đọc từ Redis trước
   const cachedData = await getCache(cacheKey);
   if (cachedData) {
+    metrics.recordCacheHit();
     return {
       source: 'REDIS_CACHE',
       ...cachedData
     };
   }
+
+  metrics.recordCacheMiss();
 
   // Bước 2 (Cache Miss): Truy vấn PostgreSQL
   const room = await roomRepository.findById(roomId);
@@ -271,6 +277,7 @@ async function deleteExpense(currentUserId, roomId, expenseId) {
 
   // Xóa cache công nợ phòng sau khi xóa hóa đơn
   await deleteCache(getBalanceCacheKey(roomId));
+  metrics.recordCacheInvalidation();
 
   return { deletedId: deleted.id };
 }

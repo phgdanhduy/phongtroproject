@@ -50,7 +50,8 @@ Hệ thống giải quyết hai bài toán xuyên suốt đời sống sinh viê
 | **Strategy + Factory Pattern** | `backend/src/strategies/splitStrategy.js` | **Modifiability (Open/Closed):** Interface `ISplitStrategy` & `SplitStrategyFactory` tách riêng `EqualSplitStrategy`, `CustomSplitStrategy`, `MeteredSplitStrategy`. |
 | **Cache-Aside Pattern (Redis)** | `backend/src/config/redis.js`, `expenseService.js` | **Performance & Scalability:** Cache bảng công nợ `room:{roomId}:balances` (`TTL = 300s`), tự động invalidate khi tạo/sửa/xóa hóa đơn, fallback an toàn về PostgreSQL khi Redis tắt. |
 | **Optimistic Locking** | `expenses.version`, `expenseRepository.js` | **Data Integrity:** Kiểm tra cột `version` trong câu lệnh `UPDATE ... WHERE version = $7`, trả HTTP `409 OPTIMISTIC_LOCK_CONFLICT` khi có ghi đè đồng thời. |
-| **Pipes & Filters (Middleware Pipeline)** | `backend/src/middlewares/rateLimiter.js`, `authMiddleware.js` | **Security & Availability:** Chặn brute-force đăng nhập (`10 req/phút`) và chống crawl/spam ghép phòng (`40 req/phút`) với chuẩn header `RateLimit-*` và HTTP `429`, kết hợp xác thực JWT. |
+| **Pipes & Filters (Middleware Pipeline)** | `backend/src/middlewares/rateLimiter.js`, `authMiddleware.js` | **Security & Availability:** Distributed Rate Limiter dùng Redis (`INCR` + `EXPIRE`, fallback an toàn về RAM) chặn brute-force đăng nhập (`10 req/phút`) và chống spam ghép phòng (`40 req/phút`) với HTTP `429` & chuẩn header `RateLimit-*`, kết hợp JWT Auth. |
+| **Observability Metrics** | `backend/src/utils/metrics.js`, `GET /api/metrics` | **Monitorability & Operability:** Theo dõi tổng request, độ trễ trung bình, tỷ lệ Redis Cache Hit/Miss, số lần chặn `429` / `409`, trạng thái Redis và RAM tiến trình. |
 | **Mutual Privacy Gate** | `backend/src/services/roommateService.js` | **Security & Privacy:** Ẩn thông tin liên hệ nhạy cảm ở tầng nghiệp vụ cho tới khi trạng thái kết nối là `ACCEPTED`. |
 
 ---
@@ -127,6 +128,7 @@ Yêu cầu đã bật **Docker Desktop**.
    - **Tài liệu API tương tác (Swagger UI):** `http://localhost:5000/api/docs`
    - **OpenAPI JSON:** `http://localhost:5000/api/docs.json`
    - **Health Check:** `http://localhost:5000/api/health`
+   - **Observability Metrics:** `http://localhost:5000/api/metrics`
 4. **Dừng hệ thống:**
    ```bash
    docker compose down
@@ -174,7 +176,7 @@ Toàn bộ báo cáo chi tiết, phương pháp đo và dữ liệu tái lập �
 | **Đo riêng Cold Miss vs. Next Hit (1.000 hóa đơn)** | Độ trễ trung vị giảm `9,11 ms → 3,60 ms` (**−60,52%**) |
 | **Rút gọn công nợ Min-Cash-Flow (dữ liệu tổng hợp)** | Rút gọn `4 → 1` giao dịch (**−75%** số lần chuyển khoản) |
 
-> **Cập nhật sau báo cáo (Commit `711bbdf`):** Đã khắc phục lỗi `BUG-01` (đồng bộ FE–BE cho phép gửi lại lời mời sau khi bị `REJECTED` và kiểm tra trùng lời mời 2 chiều khi `PENDING`/`ACCEPTED`) và bổ sung kiểm tra xác thực tổng tiền `METERED` phía server.
+> **Cập nhật cải tiến sau báo cáo (Post-Testing Hardening):** Đã khắc phục lỗi `BUG-01` (cho phép gửi lại lời mời sau `REJECTED`, kiểm tra trùng 2 chiều khi `PENDING`/`ACCEPTED`), xác thực tổng tiền `METERED` phía server, đồng bộ `package-lock.json`, bỏ fallback SĐT giả, nâng cấp Rate Limiter sang bộ đếm phân tán Redis (`INCR` + `EXPIRE`) và bổ sung endpoint `GET /api/metrics` phục vụ Observability.
 
 ### Biểu đồ đối chứng Redis ON vs. OFF (1.000 hóa đơn — Kaggle CPU)
 
@@ -224,3 +226,4 @@ Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)**
   - `GET /api/rooms/:roomId/balances` — Bảng cân đối công nợ (Redis Cache-Aside + Min-Cash-Flow + VietQR `settlementTransactions`)
 - **Giám sát hệ thống:**
   - `GET /api/health` — Kiểm tra trạng thái hoạt động API
+  - `GET /api/metrics` — Xem chỉ số Observability (HTTP, Redis Cache Hit/Miss, Rate Limit 429, Optimistic Lock 409)

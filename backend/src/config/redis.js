@@ -55,10 +55,39 @@ async function deleteCache(key) {
   }
 }
 
+function isRedisConnected() {
+  return Boolean(isConnected && redisClient);
+}
+
+/**
+ * Bộ đếm phân tán cho Rate Limiter (INCR + EXPIRE trên Redis)
+ * Trả về null nếu Redis không khả dụng để middleware tự fallback về Map RAM
+ */
+async function incrementRateLimit(key, windowSeconds) {
+  try {
+    if (!isConnected || !redisClient) return null;
+    const count = await redisClient.incr(key);
+    let ttlSeconds = windowSeconds;
+    if (count === 1) {
+      await redisClient.expire(key, windowSeconds);
+    } else {
+      const ttl = await redisClient.ttl(key);
+      if (ttl > 0) ttlSeconds = ttl;
+      else if (ttl === -1) await redisClient.expire(key, windowSeconds);
+    }
+    return { count, ttlSeconds };
+  } catch (err) {
+    console.error('[Redis RateLimit Error]:', err.message);
+    return null;
+  }
+}
+
 module.exports = {
   redisClient,
   connectRedis,
+  isRedisConnected,
   getCache,
   setCache,
-  deleteCache
+  deleteCache,
+  incrementRateLimit
 };

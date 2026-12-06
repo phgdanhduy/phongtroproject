@@ -1,4 +1,5 @@
 const expenseService = require('../services/expenseService');
+const metrics = require('../utils/metrics');
 
 async function createExpense(req, res, next) {
   try {
@@ -28,6 +29,7 @@ async function updateExpense(req, res, next) {
     });
   } catch (err) {
     if (err.errorCode === 'OPTIMISTIC_LOCK_CONFLICT' || err.statusCode === 409) {
+      metrics.recordOptimisticLockConflict();
       return res.status(409).json({
         success: false,
         message: err.message,

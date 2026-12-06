@@ -1,0 +1,100 @@
+{
+  "executedAt": "2026-12-06T10:51:01.553Z",
+  "nodeVersion": "v26.5.0",
+  "totalTests": 6,
+  "passed": 6,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "HARDEN01-BUG01-RESEND",
+      "description": "Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED",
+      "status": "PASS",
+      "durationMs": 0.8,
+      "details": {
+        "resendAfterRejected": "ALLOWED",
+        "bidirectionalPending": "BLOCKED",
+        "alreadyMatched": "BLOCKED"
+      }
+    },
+    {
+      "id": "HARDEN02-PRIVACY-NULL",
+      "description": "Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo",
+      "status": "PASS",
+      "durationMs": 0.63,
+      "details": {
+        "unlockedMissingPhone": null,
+        "lockedMaskedPhone": "0912*** (Chấp nhận ghép để xem)"
+      }
+    },
+    {
+      "id": "HARDEN03-METERED-VALIDATE",
+      "description": "Server-side METERED validation rejects tampered totalAmount",
+      "status": "PASS",
+      "durationMs": 0.38,
+      "details": {
+        "validTotal": 450000,
+        "tamperedTotal": 500000,
+        "rejectedMessage": "Tổng tiền hóa đơn (500000) không khớp kết quả tính theo chỉ số (450000)"
+      }
+    },
+    {
+      "id": "HARDEN04-RATELIMIT-MEMORY-FALLBACK",
+      "description": "Rate Limiter falls back to memory Map when Redis is offline and blocks > max with HTTP 429",
+      "status": "PASS",
+      "durationMs": 0.41,
+      "details": {
+        "store": "memory",
+        "passed": 3,
+        "blocked": 2
+      }
+    },
+    {
+      "id": "HARDEN05-METRICS-OBSERVABILITY",
+      "description": "GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters",
+      "status": "PASS",
+      "durationMs": 50.12,
+      "details": {
+        "startedAt": "2026-12-06T10:51:01.036Z",
+        "uptimeSeconds": 1,
+        "redisConnected": false,
+        "http": {
+          "totalRequests": 1,
+          "avgLatencyMs": 3.85,
+          "statusCounts": {
+            "2xx": 1,
+            "3xx": 0,
+            "4xx": 0,
+            "5xx": 0
+          }
+        },
+        "cache": {
+          "hits": 2,
+          "misses": 1,
+          "invalidations": 1,
+          "hitRatePercent": 66.67
+        },
+        "security": {
+          "rateLimitBlocked": 2,
+          "rateLimitRedisHits": 0,
+          "rateLimitMemoryFallbacks": 5
+        },
+        "integrity": {
+          "optimisticLockConflicts": 1
+        },
+        "process": {
+          "memoryRssMB": 70.52,
+          "heapUsedMB": 12.47
+        }
+      }
+    },
+    {
+      "id": "HARDEN06-LOCKFILE-REDIS",
+      "description": "backend/package-lock.json includes redis dependency for reproducible npm ci",
+      "status": "PASS",
+      "durationMs": 1.63,
+      "details": {
+        "redisVersionInLockfile": "4.7.1"
+      }
+    }
+  ]
+}

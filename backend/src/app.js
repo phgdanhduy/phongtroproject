@@ -5,8 +5,19 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./docs/swagger.json');
 const apiRoutes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
+const metrics = require('./utils/metrics');
 
 const app = express();
+
+// Observability middleware: đo tổng request, mã HTTP và độ trễ xử lý
+app.use((req, res, next) => {
+  const start = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+    metrics.recordRequest(res.statusCode, durationMs);
+  });
+  next();
+});
 
 // Middlewares
 app.use(cors());
@@ -39,6 +50,7 @@ app.get('/', (req, res) => {
     docs: '/api/docs',
     spec: '/api/docs.json',
     health: '/api/health',
+    metrics: '/api/metrics',
     version: '2.0.0'
   });
 });
