@@ -636,3 +636,10 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
   }
   ```
 * **`PUT /notifications/:id/read`** & **`PUT /notifications/read-all`**: Đánh dấu 1 hoặc toàn bộ thông báo đã đọc.
+
+### 8.10. Xác nhận thanh toán công nợ 2 bước (`GET/POST /rooms/:roomId/settlements`, `PUT /rooms/:roomId/settlements/:settlementId`)
+* **Luồng nghiệp vụ:**
+  1. Người nợ chuyển khoản qua VietQR và gọi `POST /rooms/:roomId/settlements` (`{ toUserId, amount, note }`) → trạng thái `PENDING`, hệ thống gửi thông báo cho người nhận đối soát.
+  2. Người nhận tiền gọi `PUT /rooms/:roomId/settlements/:settlementId`:
+     - `{ "action": "CONFIRM" }`: Xác nhận đã nhận tiền → tự động tạo bút toán quyết toán (`category: "SETTLEMENT"`) trong Transaction để triệt tiêu công nợ, xóa cache Redis và gửi thông báo đã quyết toán cho người trả.
+     - `{ "action": "REJECT", "note": "..." }`: Báo chưa nhận được tiền → giữ nguyên công nợ và gửi thông báo yêu cầu người trả kiểm tra/thanh toán lại.

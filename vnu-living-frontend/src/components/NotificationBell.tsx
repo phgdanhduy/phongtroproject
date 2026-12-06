@@ -30,7 +30,14 @@ export default function NotificationBell() {
     const timer = window.setInterval(() => {
       void fetchNotifications();
     }, 20000);
-    return () => window.clearInterval(timer);
+    const onFocus = () => {
+      void fetchNotifications();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [location.pathname]);
 
   useEffect(() => {

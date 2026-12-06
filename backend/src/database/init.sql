@@ -87,6 +87,18 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS settlement_requests (
+    id SERIAL PRIMARY KEY,
+    room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    to_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount NUMERIC(12, 2) NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'CONFIRMED', 'REJECTED'
+    note TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    responded_at TIMESTAMP WITH TIME ZONE
+);
+
 -- Migration support for Phase 2 columns
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS zalo VARCHAR(100);
@@ -115,3 +127,4 @@ CREATE INDEX IF NOT EXISTS idx_expenses_room ON expenses(room_id);
 CREATE INDEX IF NOT EXISTS idx_roommate_requests_receiver ON roommate_requests(receiver_id);
 CREATE INDEX IF NOT EXISTS idx_roommate_requests_sender ON roommate_requests(sender_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_settlement_requests_room ON settlement_requests(room_id, created_at DESC);

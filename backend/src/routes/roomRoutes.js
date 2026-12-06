@@ -9,7 +9,16 @@ const {
   leaveRoom,
   getRoomInvitations
 } = require('../controllers/roomController');
-const { createExpense, updateExpense, deleteExpense, getExpenses, getBalances } = require('../controllers/expenseController');
+const {
+  createExpense,
+  updateExpense,
+  deleteExpense,
+  getExpenses,
+  getBalances,
+  getSettlements,
+  requestSettlement,
+  respondSettlement
+} = require('../controllers/expenseController');
 const { authenticate } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
@@ -28,11 +37,14 @@ router.delete('/:roomId/members/:userId', removeMember);
 router.delete('/:roomId', deleteRoom);
 router.post('/:roomId/leave', leaveRoom);
 
-// Expense routes
+// Expense & Settlement routes
 router.post('/:roomId/expenses', createExpense);
 router.put('/:roomId/expenses/:expenseId', updateExpense);
 router.delete('/:roomId/expenses/:expenseId', deleteExpense);
 router.get('/:roomId/expenses', getExpenses);
 router.get('/:roomId/balances', getBalances);
+router.get('/:roomId/settlements', getSettlements);
+router.post('/:roomId/settlements', requestSettlement);
+router.put('/:roomId/settlements/:settlementId', respondSettlement);
 
 module.exports = router;

@@ -15,6 +15,9 @@ const EVENTS = {
   EXPENSE_CREATED: 'expense.created',
   EXPENSE_UPDATED: 'expense.updated',
   EXPENSE_DELETED: 'expense.deleted',
+  SETTLEMENT_REQUESTED: 'settlement.requested',
+  SETTLEMENT_CONFIRMED: 'settlement.confirmed',
+  SETTLEMENT_REJECTED: 'settlement.rejected',
 };
 
 const eventBus = new EventEmitter();

@@ -15,6 +15,7 @@ const userRepo = require('../../backend/src/repositories/userRepository');
 const roomRepo = require('../../backend/src/repositories/roomRepository');
 const roommateService = require('../../backend/src/services/roommateService');
 const roomService = require('../../backend/src/services/roomService');
+const expenseService = require('../../backend/src/services/expenseService');
 const expenseRepo = require('../../backend/src/repositories/expenseRepository');
 const notificationRepo = require('../../backend/src/repositories/notificationRepository');
 const notificationService = require('../../backend/src/services/notificationService');
@@ -231,6 +232,50 @@ async function main() {
     assert.equal(saved[2].link, '/expenses');
 
     return { emittedEvents: 3, generatedNotifications: saved.length, types: saved.map((x) => x.type) };
+  });
+
+  await runTest('HARDEN09-SETTLEMENT-TWO-PHASE', 'Two-phase settlement confirmation notifies creditor, supports REJECT (repay) and CONFIRM (settle debt)', async () => {
+    const eventsNotified = [];
+    notificationRepo.createMany = async (items) => {
+      eventsNotified.push(...items);
+      return items.map((it, idx) => ({ id: idx + 1, isRead: false, ...it }));
+    };
+
+    roomRepo.findMembersByRoomId = async () => [
+      { userId: 1, fullName: 'Nguyễn Văn A' },
+      { userId: 2, fullName: 'Trần Văn B' },
+    ];
+    expenseRepo.findPendingSettlementBetween = async () => null;
+    expenseRepo.createSettlementRequest = async (d) => ({ id: 50, status: 'PENDING', ...d });
+    expenseRepo.findSettlementById = async () => ({
+      id: 50, roomId: 1, fromUserId: 2, toUserId: 1, fromName: 'Trần Văn B', toName: 'Nguyễn Văn A', amount: 300000, status: 'PENDING',
+    });
+    expenseRepo.rejectSettlement = async (id, roomId, note) => ({ id, roomId, fromUserId: 2, toUserId: 1, amount: 300000, status: 'REJECTED', note });
+    expenseRepo.confirmSettlementWithExpense = async ({ settlementId, roomId, fromUserId, toUserId, amount }) => ({
+      id: settlementId, roomId, fromUserId, toUserId, amount, status: 'CONFIRMED', expenseId: 999,
+    });
+
+    // 1. Debtor (user 2) reports transfer -> notifies creditor (user 1)
+    const reqRes = await expenseService.requestSettlement(2, 1, { toUserId: 1, amount: 300000, note: 'Đã CK' });
+    assert.equal(reqRes.status, 'PENDING');
+
+    // 2. Debtor cannot self-confirm (403)
+    await assert.rejects(() => expenseService.respondSettlement(2, 1, 50, { action: 'CONFIRM' }), (e) => e.statusCode === 403);
+
+    // 3. Creditor rejects (not received) -> notifies debtor to repay
+    const rejRes = await expenseService.respondSettlement(1, 1, 50, { action: 'REJECT', note: 'Chưa thấy tiền vào' });
+    assert.equal(rejRes.data.status, 'REJECTED');
+
+    // 4. Creditor confirms -> records SETTLEMENT expense & notifies debtor
+    const confRes = await expenseService.respondSettlement(1, 1, 50, { action: 'CONFIRM' });
+    assert.equal(confRes.data.status, 'CONFIRMED');
+    assert.equal(confRes.data.expenseId, 999);
+
+    await new Promise((r) => setTimeout(r, 20));
+    const types = eventsNotified.map((x) => x.type);
+    assert.deepEqual(types, ['SETTLEMENT_REQUESTED', 'SETTLEMENT_REJECTED', 'SETTLEMENT_CONFIRMED']);
+
+    return { notificationsEmitted: types, selfConfirmBlocked: 403, confirmedExpenseId: 999 };
   });
 
   const summary = {

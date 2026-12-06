@@ -84,10 +84,58 @@ async function deleteExpense(req, res, next) {
   }
 }
 
+async function getSettlements(req, res, next) {
+  try {
+    const roomId = parseInt(req.params.roomId, 10);
+    const data = await expenseService.getSettlements(req.user.id, roomId);
+
+    return res.status(200).json({
+      success: true,
+      data
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function requestSettlement(req, res, next) {
+  try {
+    const roomId = parseInt(req.params.roomId, 10);
+    const data = await expenseService.requestSettlement(req.user.id, roomId, req.body);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Đã gửi yêu cầu xác nhận thanh toán tới người nhận tiền',
+      data
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function respondSettlement(req, res, next) {
+  try {
+    const roomId = parseInt(req.params.roomId, 10);
+    const settlementId = parseInt(req.params.settlementId, 10);
+    const result = await expenseService.respondSettlement(req.user.id, roomId, settlementId, req.body);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      data: result.data
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createExpense,
   updateExpense,
   deleteExpense,
   getExpenses,
-  getBalances
+  getBalances,
+  getSettlements,
+  requestSettlement,
+  respondSettlement
 };

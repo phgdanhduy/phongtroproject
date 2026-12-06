@@ -1,7 +1,7 @@
 import { authApi } from '../services/api';
 import { isMock } from './mode';
 import { mockMatching, mockExpense, mockRoom } from './mock';
-import type { Candidate, Requests, Filters, CreateExpense, Expense, Balances, Room } from './types';
+import type { Candidate, Requests, Filters, CreateExpense, Expense, Balances, Room, SettlementRequest } from './types';
 class ApiError extends Error { constructor(message: string, readonly code?: string) { super(message); } }
 async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = authApi.getToken();
@@ -38,4 +38,8 @@ export const phase2ExpenseApi = {
   async list(room: Room): Promise<Expense[]> { if (isMock) return mockExpense.list(room); const r = await call<Expense[]>(`/rooms/${room.id}/expenses`); if (!Array.isArray(r)) throw Error('Danh sách hóa đơn không hợp lệ.'); return r; },
   async balances(room: Room): Promise<Balances> { if (isMock) return mockExpense.balances(room); const r = await call<Balances>(`/rooms/${room.id}/balances`); if (!Array.isArray(r?.memberBalances)) throw Error('Bảng công nợ không hợp lệ.'); return r; },
   async create(room: Room, payload: CreateExpense) { if (isMock) return mockExpense.create(room, payload); await call(`/rooms/${room.id}/expenses`, 'POST', payload); },
+  async remove(room: Room, expenseId: number) { if (isMock) return; await call(`/rooms/${room.id}/expenses/${expenseId}`, 'DELETE'); },
+  async settlements(room: Room): Promise<SettlementRequest[]> { if (isMock) return []; const r = await call<SettlementRequest[]>(`/rooms/${room.id}/settlements`); return Array.isArray(r) ? r : []; },
+  async requestSettlement(room: Room, payload: { toUserId: number; amount: number; note?: string }) { if (isMock) return; await call(`/rooms/${room.id}/settlements`, 'POST', payload); },
+  async respondSettlement(room: Room, settlementId: number, action: 'CONFIRM' | 'REJECT', note?: string) { if (isMock) return; await call(`/rooms/${room.id}/settlements/${settlementId}`, 'PUT', { action, note }); },
 };

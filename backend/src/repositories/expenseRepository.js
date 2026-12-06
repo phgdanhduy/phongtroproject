@@ -113,7 +113,9 @@ async function findByRoomId(roomId) {
 
 async function getTotalsPaidByRoomId(roomId) {
   const result = await query(
-    `SELECT payer_id, COALESCE(SUM(amount), 0) AS "totalPaid"
+    `SELECT payer_id,
+            COALESCE(SUM(amount), 0) AS "totalPaid",
+            COALESCE(SUM(CASE WHEN category <> 'SETTLEMENT' THEN amount ELSE 0 END), 0) AS "nonSettlementPaid"
      FROM expenses
      WHERE room_id = $1
      GROUP BY payer_id`,
@@ -155,6 +157,116 @@ async function deleteById(expenseId, roomId) {
   return result.rows[0] || null;
 }
 
+async function createSettlementRequest({ roomId, fromUserId, toUserId, amount, note }) {
+  const result = await query(
+    `INSERT INTO settlement_requests (room_id, from_user_id, to_user_id, amount, status, note)
+     VALUES ($1, $2, $3, $4, 'PENDING', $5)
+     RETURNING id, room_id AS "roomId", from_user_id AS "fromUserId", to_user_id AS "toUserId",
+               amount, status, note, created_at AS "createdAt"`,
+    [roomId, fromUserId, toUserId, amount, note || null]
+  );
+  return result.rows[0];
+}
+
+async function findPendingSettlementBetween(roomId, fromUserId, toUserId) {
+  const result = await query(
+    `SELECT id FROM settlement_requests
+     WHERE room_id = $1 AND from_user_id = $2 AND to_user_id = $3 AND status = 'PENDING'
+     LIMIT 1`,
+    [roomId, fromUserId, toUserId]
+  );
+  return result.rows[0] || null;
+}
+
+async function findSettlementsByRoomId(roomId) {
+  const result = await query(
+    `SELECT sr.id, sr.room_id AS "roomId", sr.from_user_id AS "fromUserId", sr.to_user_id AS "toUserId",
+            sr.amount, sr.status, sr.note, sr.created_at AS "createdAt", sr.responded_at AS "respondedAt",
+            u1.full_name AS "fromName", u2.full_name AS "toName"
+     FROM settlement_requests sr
+     JOIN users u1 ON u1.id = sr.from_user_id
+     JOIN users u2 ON u2.id = sr.to_user_id
+     WHERE sr.room_id = $1
+     ORDER BY sr.created_at DESC
+     LIMIT 30`,
+    [roomId]
+  );
+  return result.rows;
+}
+
+async function findSettlementById(settlementId, roomId) {
+  const result = await query(
+    `SELECT sr.id, sr.room_id AS "roomId", sr.from_user_id AS "fromUserId", sr.to_user_id AS "toUserId",
+            sr.amount, sr.status, sr.note, sr.created_at AS "createdAt", sr.responded_at AS "respondedAt",
+            u1.full_name AS "fromName", u2.full_name AS "toName"
+     FROM settlement_requests sr
+     JOIN users u1 ON u1.id = sr.from_user_id
+     JOIN users u2 ON u2.id = sr.to_user_id
+     WHERE sr.id = $1 AND sr.room_id = $2`,
+    [settlementId, roomId]
+  );
+  return result.rows[0] || null;
+}
+
+async function confirmSettlementWithExpense({ settlementId, roomId, title, fromUserId, toUserId, amount }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const updateRes = await client.query(
+      `UPDATE settlement_requests
+       SET status = 'CONFIRMED', responded_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND room_id = $2 AND status = 'PENDING'
+       RETURNING id, room_id AS "roomId", from_user_id AS "fromUserId", to_user_id AS "toUserId",
+                 amount, status, note, created_at AS "createdAt", responded_at AS "respondedAt"`,
+      [settlementId, roomId]
+    );
+
+    if (updateRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const expenseRes = await client.query(
+      `INSERT INTO expenses (room_id, title, amount, category, payer_id, split_type, version)
+       VALUES ($1, $2, $3, 'SETTLEMENT', $4, 'CUSTOM', 1)
+       RETURNING id`,
+      [roomId, title, amount, fromUserId]
+    );
+
+    await client.query(
+      `INSERT INTO expense_splits (expense_id, user_id, split_amount, metadata)
+       VALUES ($1, $2, $3, $4)`,
+      [expenseRes.rows[0].id, toUserId, amount, JSON.stringify({ strategy: 'SETTLEMENT', settlementId })]
+    );
+
+    await client.query('COMMIT');
+    return {
+      ...updateRes.rows[0],
+      expenseId: expenseRes.rows[0].id
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function rejectSettlement(settlementId, roomId, note) {
+  const result = await query(
+    `UPDATE settlement_requests
+     SET status = 'REJECTED',
+         note = COALESCE($3, note),
+         responded_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND room_id = $2 AND status = 'PENDING'
+     RETURNING id, room_id AS "roomId", from_user_id AS "fromUserId", to_user_id AS "toUserId",
+               amount, status, note, created_at AS "createdAt", responded_at AS "respondedAt"`,
+    [settlementId, roomId, note || null]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
   createExpenseWithSplits,
   updateExpenseWithSplits,
@@ -163,5 +275,11 @@ module.exports = {
   getTotalsPaidByRoomId,
   getTotalsOwedByRoomId,
   getSplitsByExpenseId,
-  deleteById
+  deleteById,
+  createSettlementRequest,
+  findPendingSettlementBetween,
+  findSettlementsByRoomId,
+  findSettlementById,
+  confirmSettlementWithExpense,
+  rejectSettlement
 };

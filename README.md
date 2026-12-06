@@ -225,6 +225,7 @@ Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)**
   - `PUT /api/rooms/:roomId/expenses/:expenseId` — Cập nhật hóa đơn với Optimistic Locking (`version` → `409 Conflict` nếu xung đột)
   - `DELETE /api/rooms/:roomId/expenses/:expenseId` — Xóa hóa đơn & xóa Redis cache
   - `GET /api/rooms/:roomId/balances` — Bảng cân đối công nợ (Redis Cache-Aside + Min-Cash-Flow + VietQR `settlementTransactions`)
+  - `GET / POST /api/rooms/:roomId/settlements` | `PUT /api/rooms/:roomId/settlements/:settlementId` — Xác nhận thanh toán 2 bước (`CONFIRM` quyết toán công nợ / `REJECT` báo chưa nhận và yêu cầu thanh toán lại)
 - **Thông báo (Notifications — Observer Pattern):**
   - `GET /api/notifications` — Lấy danh sách thông báo và số chưa đọc (`unreadCount`)
   - `PUT /api/notifications/:id/read` | `PUT /api/notifications/read-all` — Đánh dấu thông báo đã đọc

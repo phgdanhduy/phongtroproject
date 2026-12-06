@@ -1289,6 +1289,154 @@
           }
         }
       }
+    },
+    "/rooms/{roomId}/settlements": {
+      "get": {
+        "tags": [
+          "Chi tiêu & Chia tiền (Expenses)"
+        ],
+        "summary": "Lấy danh sách yêu cầu xác nhận thanh toán công nợ của phòng",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách settlement_requests"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Chi tiêu & Chia tiền (Expenses)"
+        ],
+        "summary": "Người nợ báo đã chuyển khoản (gửi thông báo yêu cầu người nhận xác nhận)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "toUserId",
+                  "amount"
+                ],
+                "properties": {
+                  "toUserId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 300000
+                  },
+                  "note": {
+                    "type": "string",
+                    "example": "Đã chuyển VietQR"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã tạo yêu cầu xác nhận thanh toán"
+          }
+        }
+      }
+    },
+    "/rooms/{roomId}/settlements/{settlementId}": {
+      "put": {
+        "tags": [
+          "Chi tiêu & Chia tiền (Expenses)"
+        ],
+        "summary": "Người nhận xác nhận đã nhận tiền (CONFIRM) hoặc báo chưa nhận yêu cầu thanh toán lại (REJECT)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "settlementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "CONFIRM",
+                      "REJECT"
+                    ],
+                    "example": "CONFIRM"
+                  },
+                  "note": {
+                    "type": "string",
+                    "example": "Chưa nhận được tiền, vui lòng chuyển lại"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Đã xử lý xác nhận / từ chối thanh toán và gửi thông báo"
+          },
+          "403": {
+            "description": "Chỉ người nhận tiền mới có quyền phản hồi"
+          }
+        }
+      }
     }
   }
 }

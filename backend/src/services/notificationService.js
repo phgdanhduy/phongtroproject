@@ -109,6 +109,36 @@ function registerNotificationObservers() {
     }));
     void safeNotify(items);
   });
+
+  eventBus.on(EVENTS.SETTLEMENT_REQUESTED, ({ fromUserName, toUserId, amount, note }) => {
+    void safeNotify([{
+      userId: toUserId,
+      type: 'SETTLEMENT_REQUESTED',
+      title: 'Yêu cầu xác nhận đã nhận tiền',
+      message: `${fromUserName || 'Thành viên'} báo đã thanh toán ${formatMoney(amount)}${note ? ` (${note})` : ''}. Vui lòng vào mục Chi phí để xác nhận đã nhận tiền hay chưa.`,
+      link: '/expenses',
+    }]);
+  });
+
+  eventBus.on(EVENTS.SETTLEMENT_CONFIRMED, ({ toUserName, fromUserId, amount }) => {
+    void safeNotify([{
+      userId: fromUserId,
+      type: 'SETTLEMENT_CONFIRMED',
+      title: 'Đã xác nhận nhận tiền',
+      message: `${toUserName || 'Người nhận'} đã xác nhận nhận được ${formatMoney(amount)}. Công nợ đã được quyết toán.`,
+      link: '/expenses',
+    }]);
+  });
+
+  eventBus.on(EVENTS.SETTLEMENT_REJECTED, ({ toUserName, fromUserId, amount, note }) => {
+    void safeNotify([{
+      userId: fromUserId,
+      type: 'SETTLEMENT_REJECTED',
+      title: 'Chưa nhận được tiền — Yêu cầu thanh toán lại',
+      message: `${toUserName || 'Người nhận'} báo CHƯA nhận được khoản ${formatMoney(amount)}${note ? ` (${note})` : ''}. Vui lòng kiểm tra giao dịch và thanh toán lại.`,
+      link: '/expenses',
+    }]);
+  });
 }
 
 async function getMyNotifications(userId, limit = 30) {
