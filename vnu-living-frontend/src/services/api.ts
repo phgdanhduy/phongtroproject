@@ -251,3 +251,42 @@ export const expenseApi = {
     return res.json();
   },
 };
+
+export interface NotificationItem {
+  id: number;
+  userId: number;
+  type: string;
+  title: string;
+  message: string;
+  link?: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export const notificationApi = {
+  async list(limit = 20): Promise<ApiResponse<{ unreadCount: number; items: NotificationItem[] }>> {
+    const token = authApi.getToken();
+    const res = await fetch(`${BASE_URL}/notifications?limit=${limit}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async markRead(id: number): Promise<ApiResponse<any>> {
+    const token = authApi.getToken();
+    const res = await fetch(`${BASE_URL}/notifications/${id}/read`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async markAllRead(): Promise<ApiResponse<any>> {
+    const token = authApi.getToken();
+    const res = await fetch(`${BASE_URL}/notifications/read-all`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+};

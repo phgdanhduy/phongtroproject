@@ -611,3 +611,28 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
     "data": { "roomId": 1, "removedUserId": 3 }
   }
   ```
+
+### 8.9. Thông báo hệ thống — Observer Pattern (`GET /notifications`, `PUT /notifications/:id/read`, `PUT /notifications/read-all`)
+* **Kiến trúc:** Áp dụng **Observer Pattern** qua `eventBus` nội bộ (`backend/src/utils/eventBus.js`). Các Service nghiệp vụ (`roommateService`, `roomService`, `expenseService`) chỉ phát Domain Events (lời mời mới, chấp nhận/từ chối, thành viên rời/bị xóa khỏi phòng, thêm/sửa/xóa hóa đơn); `notificationService` lắng nghe và ghi thông báo vào bảng `notifications`.
+* **`GET /notifications?limit=20`** (Yêu cầu JWT):
+  ```json
+  {
+    "success": true,
+    "data": {
+      "unreadCount": 2,
+      "items": [
+        {
+          "id": 1,
+          "userId": 2,
+          "type": "EXPENSE_CREATED",
+          "title": "Có khoản chi tiêu mới",
+          "message": "Nguyễn Văn A vừa thêm khoản \"Tiền điện\" (450.000đ · METERED).",
+          "link": "/expenses",
+          "isRead": false,
+          "createdAt": "2026-12-06T17:15:00.000Z"
+        }
+      ]
+    }
+  }
+  ```
+* **`PUT /notifications/:id/read`** & **`PUT /notifications/read-all`**: Đánh dấu 1 hoặc toàn bộ thông báo đã đọc.

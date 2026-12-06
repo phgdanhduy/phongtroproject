@@ -6,6 +6,10 @@ const swaggerDocument = require('./docs/swagger.json');
 const apiRoutes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
 const metrics = require('./utils/metrics');
+const { registerNotificationObservers } = require('./services/notificationService');
+
+// Đăng ký Observer lắng nghe các Domain Events (Matching, Room, Expense)
+registerNotificationObservers();
 
 const app = express();
 

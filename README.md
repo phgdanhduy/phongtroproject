@@ -52,6 +52,7 @@ Hệ thống giải quyết hai bài toán xuyên suốt đời sống sinh viê
 | **Optimistic Locking** | `expenses.version`, `expenseRepository.js` | **Data Integrity:** Kiểm tra cột `version` trong câu lệnh `UPDATE ... WHERE version = $7`, trả HTTP `409 OPTIMISTIC_LOCK_CONFLICT` khi có ghi đè đồng thời. |
 | **Pipes & Filters (Middleware Pipeline)** | `backend/src/middlewares/rateLimiter.js`, `authMiddleware.js` | **Security & Availability:** Distributed Rate Limiter dùng Redis (`INCR` + `EXPIRE`, fallback an toàn về RAM) chặn brute-force đăng nhập (`10 req/phút`) và chống spam ghép phòng (`40 req/phút`) với HTTP `429` & chuẩn header `RateLimit-*`, kết hợp JWT Auth. |
 | **Observability Metrics** | `backend/src/utils/metrics.js`, `GET /api/metrics` | **Monitorability & Operability:** Theo dõi tổng request, độ trễ trung bình, tỷ lệ Redis Cache Hit/Miss, số lần chặn `429` / `409`, trạng thái Redis và RAM tiến trình. |
+| **Observer Pattern (Event Bus)** | `backend/src/utils/eventBus.js`, `notificationService.js` | **Loose Coupling & Modifiability:** Tách rời các Service nghiệp vụ khỏi luồng ghi thông báo (`notifications`) khi có lời mời, thay đổi thành viên phòng hoặc hóa đơn mới. |
 | **Mutual Privacy Gate** | `backend/src/services/roommateService.js` | **Security & Privacy:** Ẩn thông tin liên hệ nhạy cảm ở tầng nghiệp vụ cho tới khi trạng thái kết nối là `ACCEPTED`. |
 
 ---
@@ -224,6 +225,9 @@ Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)**
   - `PUT /api/rooms/:roomId/expenses/:expenseId` — Cập nhật hóa đơn với Optimistic Locking (`version` → `409 Conflict` nếu xung đột)
   - `DELETE /api/rooms/:roomId/expenses/:expenseId` — Xóa hóa đơn & xóa Redis cache
   - `GET /api/rooms/:roomId/balances` — Bảng cân đối công nợ (Redis Cache-Aside + Min-Cash-Flow + VietQR `settlementTransactions`)
+- **Thông báo (Notifications — Observer Pattern):**
+  - `GET /api/notifications` — Lấy danh sách thông báo và số chưa đọc (`unreadCount`)
+  - `PUT /api/notifications/:id/read` | `PUT /api/notifications/read-all` — Đánh dấu thông báo đã đọc
 - **Giám sát hệ thống:**
   - `GET /api/health` — Kiểm tra trạng thái hoạt động API
   - `GET /api/metrics` — Xem chỉ số Observability (HTTP, Redis Cache Hit/Miss, Rate Limit 429, Optimistic Lock 409)

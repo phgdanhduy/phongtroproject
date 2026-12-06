@@ -3,6 +3,7 @@ const authRoutes = require('./authRoutes');
 const userRoutes = require('./userRoutes');
 const roommateRoutes = require('./roommateRoutes');
 const roomRoutes = require('./roomRoutes');
+const notificationRoutes = require('./notificationRoutes');
 const metrics = require('../utils/metrics');
 const { isRedisConnected } = require('../config/redis');
 
@@ -28,5 +29,6 @@ router.use('/users', userRoutes);
 router.use('/roommates', roommateRoutes);
 router.use('/matching', roommateRoutes);
 router.use('/rooms', roomRoutes);
+router.use('/notifications', notificationRoutes);
 
 module.exports = router;

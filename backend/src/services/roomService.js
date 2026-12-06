@@ -4,6 +4,7 @@ const roommateRequestRepository = require('../repositories/roommateRequestReposi
 const expenseRepository = require('../repositories/expenseRepository');
 const { deleteCache } = require('../config/redis');
 const metrics = require('../utils/metrics');
+const { emitDomainEvent, EVENTS } = require('../utils/eventBus');
 const { AppError } = require('../utils/errors');
 
 async function createRoom(userId, { name, campus = 'HOA_LAC', addressOrBlock }, userInfo) {
@@ -103,6 +104,15 @@ async function addMember(currentUserId, roomId, studentEmail) {
     status: 'PENDING'
   });
 
+  const inviter = await userRepository.findById(currentUserId);
+  emitDomainEvent(EVENTS.ROOM_INVITE_SENT, {
+    inviterId: currentUserId,
+    inviterName: inviter?.fullName,
+    receiverId: userToAdd.id,
+    roomId,
+    roomName,
+  });
+
   return {
     message: `Đã gửi lời mời tham gia phòng tới ${userToAdd.fullName} (${userToAdd.email}) thành công! Lời mời đã được chuyển tới mục "Lời mời đã nhận" của bạn ấy.`,
     data: {
@@ -165,6 +175,17 @@ async function leaveRoom(currentUserId, roomId) {
   await roomRepository.removeMember(roomId, currentUserId);
   await deleteCache(`room:${roomId}:balances`);
   metrics.recordCacheInvalidation();
+
+  const leaver = allMembers.find(m => m.userId === currentUserId);
+  const roomInfo = await roomRepository.findById(roomId);
+  emitDomainEvent(EVENTS.ROOM_MEMBER_LEFT, {
+    leaverId: currentUserId,
+    leaverName: leaver?.fullName,
+    roomId,
+    roomName: roomInfo?.name || `Phòng ${roomId}`,
+    recipientIds: allMembers.filter(m => m.userId !== currentUserId).map(m => m.userId),
+  });
+
   return { message: 'Đã rời khỏi phòng thành công' };
 }
 
@@ -211,6 +232,18 @@ async function removeMember(currentUserId, roomId, targetUserId) {
   await roomRepository.removeMember(roomId, targetUserId);
   await deleteCache(`room:${roomId}:balances`);
   metrics.recordCacheInvalidation();
+
+  const [adminUser, roomInfo] = await Promise.all([
+    userRepository.findById(currentUserId),
+    roomRepository.findById(roomId),
+  ]);
+  emitDomainEvent(EVENTS.ROOM_MEMBER_REMOVED, {
+    adminId: currentUserId,
+    adminName: adminUser?.fullName,
+    removedUserId: targetUserId,
+    roomId,
+    roomName: roomInfo?.name || `Phòng ${roomId}`,
+  });
 
   return {
     message: 'Đã xóa thành viên khỏi phòng thành công',

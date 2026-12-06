@@ -76,6 +76,17 @@ CREATE TABLE IF NOT EXISTS roommate_requests (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    link VARCHAR(255),
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Migration support for Phase 2 columns
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS zalo VARCHAR(100);
@@ -103,3 +114,4 @@ CREATE INDEX IF NOT EXISTS idx_room_members_user ON room_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_room ON expenses(room_id);
 CREATE INDEX IF NOT EXISTS idx_roommate_requests_receiver ON roommate_requests(receiver_id);
 CREATE INDEX IF NOT EXISTS idx_roommate_requests_sender ON roommate_requests(sender_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);

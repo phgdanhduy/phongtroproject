@@ -4,6 +4,7 @@ const { SplitStrategyFactory } = require('../strategies/splitStrategy');
 const { simplifyDebtsWithVietQR } = require('../utils/debtSimplifier');
 const { getCache, setCache, deleteCache } = require('../config/redis');
 const metrics = require('../utils/metrics');
+const { emitDomainEvent, EVENTS } = require('../utils/eventBus');
 const { AppError } = require('../utils/errors');
 
 const getBalanceCacheKey = (roomId) => `room:${roomId}:balances`;
@@ -65,6 +66,18 @@ async function createExpense(currentUserId, roomId, {
   // Invalidate cache công nợ phòng sau khi phát sinh hóa đơn mới
   await deleteCache(getBalanceCacheKey(roomId));
   metrics.recordCacheInvalidation();
+
+  const actor = members.find(m => m.userId === currentUserId);
+  emitDomainEvent(EVENTS.EXPENSE_CREATED, {
+    roomId,
+    expenseId: newExpense.id,
+    actorId: currentUserId,
+    actorName: actor?.fullName,
+    title: newExpense.title,
+    amount: numAmount,
+    splitType: effectiveSplitType,
+    recipientIds: members.filter(m => m.userId !== currentUserId).map(m => m.userId),
+  });
 
   return {
     ...newExpense,
@@ -135,6 +148,17 @@ async function updateExpense(currentUserId, roomId, expenseId, {
   // Invalidate cache công nợ
   await deleteCache(getBalanceCacheKey(roomId));
   metrics.recordCacheInvalidation();
+
+  const actor = members.find(m => m.userId === currentUserId);
+  emitDomainEvent(EVENTS.EXPENSE_UPDATED, {
+    roomId,
+    expenseId,
+    actorId: currentUserId,
+    actorName: actor?.fullName,
+    title: updatedExpense.title,
+    amount: targetAmount,
+    recipientIds: members.filter(m => m.userId !== currentUserId).map(m => m.userId),
+  });
 
   return {
     ...updatedExpense,
@@ -270,6 +294,7 @@ async function deleteExpense(currentUserId, roomId, expenseId) {
     throw new AppError('Bạn không có quyền thao tác trên phòng này', 403, 'FORBIDDEN');
   }
 
+  const existing = await expenseRepository.findById(expenseId, roomId);
   const deleted = await expenseRepository.deleteById(expenseId, roomId);
   if (!deleted) {
     throw new AppError('Không tìm thấy khoản chi tiêu', 404, 'NOT_FOUND');
@@ -278,6 +303,17 @@ async function deleteExpense(currentUserId, roomId, expenseId) {
   // Xóa cache công nợ phòng sau khi xóa hóa đơn
   await deleteCache(getBalanceCacheKey(roomId));
   metrics.recordCacheInvalidation();
+
+  const members = await roomRepository.findMembersByRoomId(roomId);
+  const actor = members.find(m => m.userId === currentUserId);
+  emitDomainEvent(EVENTS.EXPENSE_DELETED, {
+    roomId,
+    expenseId: deleted.id,
+    actorId: currentUserId,
+    actorName: actor?.fullName,
+    title: existing?.title,
+    recipientIds: members.filter(m => m.userId !== currentUserId).map(m => m.userId),
+  });
 
   return { deletedId: deleted.id };
 }

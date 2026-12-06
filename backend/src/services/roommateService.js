@@ -3,6 +3,7 @@ const roommateRequestRepository = require('../repositories/roommateRequestReposi
 const userRepository = require('../repositories/userRepository');
 const roomRepository = require('../repositories/roomRepository');
 const { calculateCompatibility } = require('./matchingAlgorithm');
+const { emitDomainEvent, EVENTS } = require('../utils/eventBus');
 const { AppError } = require('../utils/errors');
 
 function maskPhoneNumber(phone) {
@@ -136,6 +137,14 @@ async function createRequest(currentUserId, { receiverId, message }) {
     status: 'PENDING'
   });
 
+  const senderUser = await userRepository.findById(currentUserId);
+  emitDomainEvent(EVENTS.MATCH_INVITE_SENT, {
+    senderId: currentUserId,
+    senderName: senderUser?.fullName,
+    receiverId: targetId,
+    message: message ? message.trim() : null,
+  });
+
   return {
     message: `Đã gửi lời mời ghép phòng tới ${receiverCheck.fullName} thành công!`,
     data: newRequest
@@ -218,6 +227,13 @@ async function respondRequest(currentUserId, requestId, action) {
 
   if (action === 'REJECT') {
     await roommateRequestRepository.updateStatus(requestId, 'REJECTED');
+    const responder = await userRepository.findById(currentUserId);
+    emitDomainEvent(EVENTS.MATCH_REQUEST_RESPONDED, {
+      senderId: requestItem.senderId,
+      responderId: currentUserId,
+      responderName: responder?.fullName,
+      action: 'REJECT',
+    });
     return {
       message: 'Đã từ chối lời mời ghép phòng'
     };
@@ -267,6 +283,15 @@ async function respondRequest(currentUserId, requestId, action) {
   }
 
   await roommateRequestRepository.updateStatus(requestId, 'ACCEPTED', finalRoomId);
+
+  const responder = await userRepository.findById(currentUserId);
+  emitDomainEvent(EVENTS.MATCH_REQUEST_RESPONDED, {
+    senderId: requestItem.senderId,
+    responderId: currentUserId,
+    responderName: responder?.fullName,
+    action: 'ACCEPT',
+    roomId: finalRoomId,
+  });
 
   return {
     message: '🎉 Đã chấp nhận lời mời ghép phòng! Hệ thống đã tự động tạo phòng trọ chung. Bạn có thể vào "Phòng của tôi" để chỉnh sửa các thông số chi tiết bất kỳ lúc nào.',

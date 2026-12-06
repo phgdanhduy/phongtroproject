@@ -16,6 +16,9 @@ const roomRepo = require('../../backend/src/repositories/roomRepository');
 const roommateService = require('../../backend/src/services/roommateService');
 const roomService = require('../../backend/src/services/roomService');
 const expenseRepo = require('../../backend/src/repositories/expenseRepository');
+const notificationRepo = require('../../backend/src/repositories/notificationRepository');
+const notificationService = require('../../backend/src/services/notificationService');
+const { emitDomainEvent, EVENTS } = require('../../backend/src/utils/eventBus');
 const { createRateLimiter } = require('../../backend/src/middlewares/rateLimiter');
 const metrics = require('../../backend/src/utils/metrics');
 const app = require('../../backend/src/app');
@@ -53,6 +56,7 @@ function createMockRes() {
 
 async function main() {
   metrics.resetMetrics();
+  notificationRepo.createMany = async (items) => items.map((it, idx) => ({ id: idx + 1, isRead: false, ...it }));
 
   await runTest('HARDEN01-BUG01-RESEND', 'Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED', async () => {
     userRepo.findById = async (id) => ({ id, fullName: `User ${id}` });
@@ -186,6 +190,7 @@ async function main() {
       return null;
     };
     roomRepo.removeMember = async () => { removedCalled = true; };
+    roomRepo.findById = async (id) => ({ id, name: 'Phòng 301' });
     expenseRepo.getTotalsPaidByRoomId = async () => [{ payer_id: 1, totalPaid: 600000 }];
     expenseRepo.getTotalsOwedByRoomId = async () => [{ user_id: 2, totalOwed: 300000 }];
 
@@ -204,6 +209,28 @@ async function main() {
     assert.equal(res.data.removedUserId, 3);
 
     return { nonAdmin: 'BLOCKED_403', selfRemove: 'BLOCKED_400', unsettledDebt: 'BLOCKED_409', settledMember: 'REMOVED_200' };
+  });
+
+  await runTest('HARDEN08-OBSERVER-NOTIFICATIONS', 'Observer eventBus persists notifications for invites, room removal, and expenses', async () => {
+    const saved = [];
+    notificationRepo.createMany = async (items) => {
+      saved.push(...items);
+      return items.map((it, idx) => ({ id: idx + 1, isRead: false, ...it }));
+    };
+
+    notificationService.registerNotificationObservers();
+    emitDomainEvent(EVENTS.MATCH_INVITE_SENT, { senderName: 'Nguyễn Văn A', receiverId: 3, message: 'Ở ghép nhé' });
+    emitDomainEvent(EVENTS.ROOM_MEMBER_REMOVED, { adminName: 'Nguyễn Văn A', removedUserId: 3, roomName: 'Phòng 301' });
+    emitDomainEvent(EVENTS.EXPENSE_CREATED, { actorName: 'Nguyễn Văn A', title: 'Tiền nước', amount: 120000, splitType: 'EQUAL', recipientIds: [2, 3] });
+
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(saved.length, 4);
+    assert.equal(saved[0].type, 'MATCH_INVITE');
+    assert.equal(saved[1].type, 'ROOM_MEMBER_REMOVED');
+    assert.equal(saved[2].type, 'EXPENSE_CREATED');
+    assert.equal(saved[2].link, '/expenses');
+
+    return { emittedEvents: 3, generatedNotifications: saved.length, types: saved.map((x) => x.type) };
   });
 
   const summary = {

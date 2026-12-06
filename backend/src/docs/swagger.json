@@ -1211,6 +1211,84 @@
           }
         }
       }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Thông báo (Notifications)"
+        ],
+        "summary": "Lấy danh sách thông báo và số lượng chưa đọc của người dùng hiện tại",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách thông báo kèm unreadCount"
+          }
+        }
+      }
+    },
+    "/notifications/read-all": {
+      "put": {
+        "tags": [
+          "Thông báo (Notifications)"
+        ],
+        "summary": "Đánh dấu tất cả thông báo là đã đọc",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã đánh dấu tất cả thông báo là đã đọc"
+          }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "put": {
+        "tags": [
+          "Thông báo (Notifications)"
+        ],
+        "summary": "Đánh dấu một thông báo là đã đọc",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã đánh dấu thông báo đã đọc"
+          },
+          "404": {
+            "description": "Không tìm thấy thông báo"
+          }
+        }
+      }
     }
   }
 }
