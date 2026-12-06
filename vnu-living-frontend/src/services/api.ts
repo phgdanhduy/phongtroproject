@@ -132,6 +132,24 @@ export const userApi = {
     });
     return res.json();
   },
+
+  async updatePaymentQr(data: {
+    bankBin: string | null;
+    bankAccount: string | null;
+    bankAccountName: string | null;
+    qrImageUrl: string | null;
+  }): Promise<ApiResponse<any>> {
+    const token = authApi.getToken();
+    const res = await fetch(`${BASE_URL}/users/payment-qr`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
 };
 
 export const roomApi = {

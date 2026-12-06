@@ -29,6 +29,8 @@ async function create({ email, password, fullName, studentId }) {
 async function getUserWithProfileAndRoom(userId) {
   const result = await query(
     `SELECT u.id, u.email, u.full_name AS "fullName", u.student_id AS "studentId",
+            u.bank_bin AS "bankBin", u.bank_account AS "bankAccount",
+            u.bank_account_name AS "bankAccountName", u.qr_image_url AS "qrImageUrl",
             p.faculty, p.cohort, p.campus, p.location_detail AS "locationDetail",
             p.budget, p.sleep_schedule AS "sleepSchedule", p.cleanliness,
             p.noise_level AS "noiseLevel", p.smoking, p.has_pet AS "hasPet", p.bio,
@@ -42,9 +44,27 @@ async function getUserWithProfileAndRoom(userId) {
   return result.rows[0] || null;
 }
 
+async function updatePaymentInfo(userId, { bankBin, bankAccount, bankAccountName, qrImageUrl }) {
+  const result = await query(
+    `UPDATE users
+     SET bank_bin = $1,
+         bank_account = $2,
+         bank_account_name = $3,
+         qr_image_url = $4
+     WHERE id = $5
+     RETURNING bank_bin AS "bankBin",
+               bank_account AS "bankAccount",
+               bank_account_name AS "bankAccountName",
+               qr_image_url AS "qrImageUrl"`,
+    [bankBin, bankAccount, bankAccountName, qrImageUrl, userId]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
   findByEmail,
   findById,
   create,
-  getUserWithProfileAndRoom
+  getUserWithProfileAndRoom,
+  updatePaymentInfo
 };

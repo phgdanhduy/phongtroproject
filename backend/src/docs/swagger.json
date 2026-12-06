@@ -514,6 +514,62 @@
         }
       }
     },
+    "/users/payment-qr": {
+      "put": {
+        "tags": [
+          "Người dùng (Users)"
+        ],
+        "summary": "Cập nhật tài khoản ngân hàng (VietQR động) và/hoặc ảnh QR cá nhân",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bankBin": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "970422"
+                  },
+                  "bankAccount": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "0391234567"
+                  },
+                  "bankAccountName": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "NGUYEN VAN A"
+                  },
+                  "qrImageUrl": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Ảnh QR cá nhân dạng Data URL (PNG/JPG/WebP base64) hoặc HTTPS URL"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cập nhật thông tin thanh toán thành công và tự động xóa cache công nợ phòng"
+          },
+          "400": {
+            "description": "Thông tin ngân hàng hoặc ảnh QR không hợp lệ"
+          },
+          "401": {
+            "description": "Chưa xác thực"
+          }
+        }
+      }
+    },
     "/roommates": {
       "get": {
         "tags": [

@@ -209,8 +209,9 @@ Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)**
   - `POST /api/auth/register` — Đăng ký tài khoản email `@vnu.edu.vn`
   - `POST /api/auth/login` — Đăng nhập nhận JWT *(Rate Limit: 10 req/phút)*
 - **Người dùng & Hồ sơ (Users & Profile):**
-  - `GET /api/users/me` — Lấy thông tin tài khoản và hồ sơ thói quen
+  - `GET /api/users/me` — Lấy thông tin tài khoản, hồ sơ thói quen và thông tin thanh toán/QR
   - `PUT /api/users/profile` — Cập nhật hồ sơ lối sống, tòa KTX/quận, liên hệ
+  - `PUT /api/users/payment-qr` — Cập nhật ngân hàng/STK (VietQR động) và/hoặc ảnh QR cá nhân (tự xóa Redis cache công nợ phòng)
 - **Ghép bạn cùng phòng (Matching — Rate Limit: 40 req/phút):**
   - `GET /api/roommates` *(hoặc `/api/matching`)* — Danh sách ứng viên xếp hạng theo điểm tương thích, lọc theo `campus`, `dormBuilding`, `district`, `radiusKm`, áp dụng Mutual Privacy Gate
   - `POST /api/matching/requests` *(hoặc `/api/roommates/requests`)* — Gửi / gửi lại lời mời kết nối

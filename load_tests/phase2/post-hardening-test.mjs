@@ -278,6 +278,55 @@ async function main() {
     return { notificationsEmitted: types, selfConfirmBlocked: 403, confirmedExpenseId: 999 };
   });
 
+  await runTest('HARDEN10-PAYMENT-QR-UPDATE', 'User can update VietQR bank info and custom QR image with XSS validation and debtSimplifier dual-QR output', async () => {
+    const userRepo = require('../../backend/src/repositories/userRepository');
+    const userService = require('../../backend/src/services/userService');
+    const { simplifyDebtsWithVietQR } = require('../../backend/src/utils/debtSimplifier');
+
+    // 1. Reject unsafe SVG data URL (XSS guard)
+    await assert.rejects(
+      () => userService.updatePaymentQr(1, { qrImageUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }),
+      (e) => e.statusCode === 400 && e.errorCode === 'INVALID_QR_IMAGE'
+    );
+
+    // 2. Reject incomplete bank info (BIN without account)
+    await assert.rejects(
+      () => userService.updatePaymentQr(1, { bankBin: '970422', bankAccount: '' }),
+      (e) => e.statusCode === 400 && e.errorCode === 'INVALID_BANK_INFO'
+    );
+
+    // 3. Valid update stores both bank info + custom PNG Data URL and invalidates room cache
+    let savedPayment = null;
+    userRepo.updatePaymentInfo = async (_uid, data) => {
+      savedPayment = data;
+      return data;
+    };
+    roomRepo.findMemberAnyRoom = async () => ({ roomId: 1 });
+
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const updated = await userService.updatePaymentQr(1, {
+      bankBin: '970422',
+      bankAccount: '0391234567',
+      bankAccountName: 'NGUYEN VAN A',
+      qrImageUrl: samplePng,
+    });
+    assert.equal(updated.bankBin, '970422');
+    assert.equal(updated.bankAccount, '0391234567');
+    assert.equal(updated.qrImageUrl, samplePng);
+
+    // 4. Debt simplifier returns both dynamic VietQR and customQrUrl
+    const txs = simplifyDebtsWithVietQR([
+      { userId: 1, fullName: 'Nguyễn Văn A', netBalance: 200000, ...savedPayment },
+      { userId: 2, fullName: 'Trần Văn B', netBalance: -200000 },
+    ], 'Phong 301');
+    assert.equal(txs.length, 1);
+    assert.ok(txs[0].vietQrUrl.includes('970422-0391234567'));
+    assert.ok(txs[0].vietQrUrl.includes('accountName=NGUYEN%20VAN%20A'));
+    assert.equal(txs[0].customQrUrl, samplePng);
+
+    return { svgRejected: 400, incompleteBankRejected: 400, dualQrGenerated: true };
+  });
+
   const summary = {
     executedAt: new Date().toISOString(),
     nodeVersion: process.version,

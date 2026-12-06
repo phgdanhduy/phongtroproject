@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
-import { authApi } from '../services/api';
+import { authApi, userApi } from '../services/api';
 import { phase2ExpenseApi } from './api';
 import { isMock } from './mode';
 import type { Room, Expense, Balances, SplitStrategy, CreateExpense, Settlement, SettlementRequest } from './types';
@@ -10,6 +10,15 @@ import type { Room, Expense, Balances, SplitStrategy, CreateExpense, Settlement,
 const money = (n: number) => Number(n).toLocaleString('vi-VN') + ' đ';
 const names: Record<SplitStrategy, string> = { EQUAL: 'Chia đều', CUSTOM: 'Chọn thành viên', METERED: 'Theo chỉ số điện/nước' };
 const emptyForm = { title: '', amount: '', category: 'LIVING', payerId: 0, strategy: 'EQUAL' as SplitStrategy, participantIds: [] as number[], oldReading: '', newReading: '', unitPrice: '' };
+
+function isSafeQrSrc(src?: string | null): string {
+  if (!src) return '';
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) return src;
+  try {
+    if (new URL(src).protocol === 'https:') return src;
+  } catch { /* invalid URL */ }
+  return '';
+}
 
 function QRModal({
   transaction: t,
@@ -24,36 +33,70 @@ function QRModal({
   busy: boolean;
   alreadyPending: boolean;
 }) {
+  const vietQr = isSafeQrSrc(t.vietQrUrl);
+  const customQr = isSafeQrSrc(t.customQrUrl);
+  const [mode, setMode] = useState<'vietqr' | 'custom'>(vietQr ? 'vietqr' : 'custom');
   const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setMode(vietQr ? 'vietqr' : 'custom');
+    setBroken(false);
+  }, [vietQr, customQr]);
+
   useEffect(() => {
     const listener = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
   }, [close]);
 
-  let url = '';
-  try {
-    if (t.vietQrUrl && new URL(t.vietQrUrl).protocol === 'https:') url = t.vietQrUrl;
-  } catch { /* invalid URL */ }
+  const activeSrc = mode === 'vietqr' ? vietQr : customQr;
 
   return (
     <div className="p2-overlay" onClick={close}>
       <section className="card p2-dialog" role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={e => e.stopPropagation()}>
         <div className="p2-request">
-          <h3 id="qr-title">Thanh toán VietQR</h3>
+          <h3 id="qr-title">Thanh toán chuyển khoản</h3>
           <button autoFocus type="button" className="btn btn-outline" onClick={close}>Đóng</button>
         </div>
-        <p>Người nhận: <strong>{t.toName}</strong></p>
+        <p>Người nhận: <strong>{t.toName}</strong>{t.bankAccount ? ` · STK: ${t.bankAccount}` : ''}</p>
         <h2>{money(t.amount)}</h2>
+        {!isMock && vietQr && customQr && (
+          <div className="p2-actions" style={{ marginBottom: '10px', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className={`btn ${mode === 'vietqr' ? 'btn-primary' : 'btn-outline'}`}
+              style={{ fontSize: '12px', padding: '4px 10px' }}
+              onClick={() => { setMode('vietqr'); setBroken(false); }}
+            >
+              VietQR động (tự điền tiền)
+            </button>
+            <button
+              type="button"
+              className={`btn ${mode === 'custom' ? 'btn-primary' : 'btn-outline'}`}
+              style={{ fontSize: '12px', padding: '4px 10px' }}
+              onClick={() => { setMode('custom'); setBroken(false); }}
+            >
+              Ảnh QR cá nhân
+            </button>
+          </div>
+        )}
         {isMock ? (
           <>
             <img className="p2-qr" src="/phase2-demo-qr.svg" alt="Mã QR demo không dùng để thanh toán" />
             <div className="p2-banner">QR DEMO — chỉ chứa văn bản, không chuyển tiền.</div>
           </>
-        ) : url && !broken ? (
-          <img className="p2-qr" src={url} alt="VietQR do Backend cung cấp" onError={() => setBroken(true)} referrerPolicy="no-referrer" />
+        ) : activeSrc && !broken ? (
+          <img
+            className="p2-qr"
+            src={activeSrc}
+            alt={mode === 'vietqr' ? 'VietQR do Backend cung cấp' : 'Ảnh QR cá nhân người nhận tải lên'}
+            onError={() => setBroken(true)}
+            referrerPolicy="no-referrer"
+          />
         ) : (
-          <div className="alert error">Chưa có mã VietQR hợp lệ hoặc ảnh không tải được.</div>
+          <div className="alert error">
+            Người nhận ({t.toName}) chưa cập nhật tài khoản ngân hàng hoặc ảnh QR trong Hồ sơ cá nhân (hoặc ảnh không tải được).
+          </div>
         )}
         <p className="muted">Quét mã và chuyển khoản trên ứng dụng ngân hàng, sau đó bấm xác nhận bên dưới để gửi thông báo cho người nhận đối soát.</p>
         {!isMock && (
@@ -86,6 +129,7 @@ export default function Phase2ExpensesPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [qr, setQr] = useState<Settlement | null>(null);
+  const [hasPaymentQr, setHasPaymentQr] = useState<boolean | null>(null);
 
   async function refresh(r: Room) {
     const [e, b, s] = await Promise.all([
@@ -105,7 +149,14 @@ export default function Phase2ExpensesPage() {
     setExpenses([]);
     setSettlements([]);
     try {
-      const r = await phase2ExpenseApi.room();
+      const [r, meRes] = await Promise.all([
+        phase2ExpenseApi.room(),
+        isMock ? Promise.resolve(null) : userApi.getMe().catch(() => null),
+      ]);
+      if (meRes?.success && meRes.data?.payment) {
+        const pay = meRes.data.payment;
+        setHasPaymentQr(Boolean((pay.bankBin && pay.bankAccount) || pay.qrImageUrl));
+      }
       setRoom(r);
       if (r) {
         setForm({
@@ -270,8 +321,20 @@ export default function Phase2ExpensesPage() {
             </div>
 
             <div className="card p2-credit">
-              <span>↙ Tôi được nhận lại</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span>↙ Tôi được nhận lại</span>
+                {!isMock && (
+                  <Link to="/profile#payment-qr" style={{ fontSize: '12px', textDecoration: 'underline' }}>
+                    {hasPaymentQr ? '⚙️ Đổi mã QR nhận tiền' : '⚠️ Cài đặt mã QR nhận tiền'}
+                  </Link>
+                )}
+              </div>
               <h2>{tx ? money(credits.reduce((s, t) => s + t.amount, 0)) : 'Chưa có dữ liệu'}</h2>
+              {!isMock && hasPaymentQr === false && (
+                <p className="muted" style={{ fontSize: '12px', marginTop: 0 }}>
+                  Bạn chưa cập nhật STK hoặc ảnh QR cá nhân. Hãy cài đặt trong <Link to="/profile#payment-qr">Hồ sơ</Link> để bạn cùng phòng quét mã trả tiền.
+                </p>
+              )}
               {credits.map((t, i) => (
                 <div className="p2-wallet-row" key={i}>
                   <strong>{t.fromName}</strong>

@@ -21,7 +21,7 @@ export interface CreateExpense { title: string; amount: number; category: string
 export interface Member { userId: number; fullName: string }
 export interface Expense { id: number; title: string; amount: number; category: string; payer?: { id: number; fullName: string }; createdAt: string; splitStrategy?: SplitStrategy; version?: number }
 export interface Balance { userId: number; fullName: string; totalPaid: number; totalOwed: number; netBalance: number }
-export interface Settlement { fromUserId: number; fromName: string; toUserId: number; toName: string; amount: number; vietQrUrl?: string | null }
+export interface Settlement { fromUserId: number; fromName: string; toUserId: number; toName: string; amount: number; vietQrUrl?: string | null; customQrUrl?: string | null; bankBin?: string | null; bankAccount?: string | null; bankAccountName?: string | null }
 export interface SettlementRequest { id: number; roomId: number; fromUserId: number; toUserId: number; fromName: string; toName: string; amount: number; status: 'PENDING' | 'CONFIRMED' | 'REJECTED'; note?: string | null; createdAt: string; respondedAt?: string | null }
 export interface Balances { totalRoomExpense: number; memberBalances: Balance[]; settlementTransactions?: Settlement[] }
 export interface Room { id: number; name: string; members: Member[] }

@@ -59,17 +59,20 @@ function simplifyDebtsWithVietQR(memberBalances, roomName = 'Phong tro') {
                 userId: creditor.userId,
                 fullName: creditor.fullName,
                 bankBin: creditor.bankBin || null,
-                bankAccount: creditor.bankAccount || null
+                bankAccount: creditor.bankAccount || null,
+                bankAccountName: creditor.bankAccountName || null,
+                qrImageUrl: creditor.qrImageUrl || null
             },
             amount: settleAmount,
             description: transferNote,
             vietQrUrl: generateVietQRUrl({
                 bankBin: creditor.bankBin,
                 bankAccount: creditor.bankAccount,
-                accountName: creditor.fullName,
+                accountName: creditor.bankAccountName || creditor.fullName,
                 amount: settleAmount,
                 description: transferNote
-            })
+            }),
+            customQrUrl: creditor.qrImageUrl || null
         });
 
         debtor.amount -= settleAmount;

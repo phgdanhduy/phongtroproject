@@ -1,8 +1,61 @@
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import { authApi, userApi } from "../services/api";
 
+const POPULAR_BANKS = [
+  { bin: "", name: "-- Chọn ngân hàng (nếu dùng VietQR động) --" },
+  { bin: "970422", name: "MB Bank (Quân Đội)" },
+  { bin: "970436", name: "Vietcombank (VCB)" },
+  { bin: "970407", name: "Techcombank (TCB)" },
+  { bin: "970418", name: "BIDV" },
+  { bin: "970415", name: "VietinBank" },
+  { bin: "970416", name: "ACB (Á Châu)" },
+  { bin: "970432", name: "VPBank" },
+  { bin: "970423", name: "TPBank" },
+  { bin: "970405", name: "Agribank" },
+  { bin: "970403", name: "Sacombank" },
+  { bin: "970448", name: "OCB" },
+  { bin: "970426", name: "MSB" },
+  { bin: "970441", name: "VIB" },
+  { bin: "970437", name: "HDBank" },
+  { bin: "970443", name: "SHB" },
+];
+
+function compressImageToDataUrl(file: File, maxSize = 600): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Tệp không phải là ảnh hợp lệ"));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+        const dataUrl = canvas.toDataURL(mime, 0.85);
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function ProfilePage() {
+  const location = useLocation();
   const [profile, setProfile] = useState({
     name: "",
     email: "",
@@ -19,14 +72,32 @@ export default function ProfilePage() {
     budget: 1500000
   });
 
+  const [payment, setPayment] = useState({
+    bankBin: "",
+    bankAccount: "",
+    bankAccountName: "",
+    qrImageUrl: ""
+  });
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
+  const [paymentSaving, setPaymentSaving] = useState(false);
+  const [paymentSaved, setPaymentSaved] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+
   useEffect(() => {
     loadProfile();
   }, []);
+
+  useEffect(() => {
+    if (!loading && location.hash === "#payment-qr") {
+      const el = document.getElementById("payment-qr");
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [loading, location.hash]);
 
   async function loadProfile() {
     try {
@@ -36,6 +107,7 @@ export default function ProfilePage() {
         const u = res.data;
         const p = u.profile || {};
         const h = p.habits || {};
+        const pay = u.payment || {};
         setProfile({
           name: u.fullName || "",
           email: u.email || "",
@@ -50,6 +122,12 @@ export default function ProfilePage() {
           hasPet: !!h.hasPet,
           bio: p.bio || "",
           budget: p.budget || 1500000
+        });
+        setPayment({
+          bankBin: pay.bankBin || "",
+          bankAccount: pay.bankAccount || "",
+          bankAccountName: pay.bankAccountName || "",
+          qrImageUrl: pay.qrImageUrl || ""
         });
       } else {
         // Fallback to local user
@@ -111,6 +189,62 @@ export default function ProfilePage() {
       setSaving(false);
     }
   }
+
+  async function handleQrFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setPaymentError("Chỉ hỗ trợ ảnh định dạng PNG, JPG hoặc WebP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPaymentError("Ảnh gốc vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn.");
+      return;
+    }
+    try {
+      setPaymentError("");
+      const compressed = await compressImageToDataUrl(file);
+      setPayment((curr) => ({ ...curr, qrImageUrl: compressed }));
+    } catch (err: any) {
+      setPaymentError(err.message || "Không thể xử lý ảnh QR.");
+    }
+  }
+
+  async function submitPayment(e: FormEvent) {
+    e.preventDefault();
+    setPaymentError("");
+    setPaymentSaved(false);
+
+    if ((payment.bankBin && !payment.bankAccount.trim()) || (!payment.bankBin && payment.bankAccount.trim())) {
+      setPaymentError("Vui lòng nhập đầy đủ cả Ngân hàng và Số tài khoản (hoặc bỏ trống cả hai).");
+      return;
+    }
+
+    try {
+      setPaymentSaving(true);
+      const res = await userApi.updatePaymentQr({
+        bankBin: payment.bankBin || null,
+        bankAccount: payment.bankAccount.trim() || null,
+        bankAccountName: payment.bankAccountName.trim() || null,
+        qrImageUrl: payment.qrImageUrl || null,
+      });
+      if (!res.success) {
+        setPaymentError(res.message || "Không thể lưu thông tin thanh toán.");
+        return;
+      }
+      setPaymentSaved(true);
+      setTimeout(() => setPaymentSaved(false), 4000);
+    } catch (err: any) {
+      setPaymentError(err.message || "Lỗi lưu thông tin thanh toán.");
+    } finally {
+      setPaymentSaving(false);
+    }
+  }
+
+  const previewVietQrUrl =
+    payment.bankBin && payment.bankAccount.trim()
+      ? `https://img.vietqr.io/image/${payment.bankBin}-${encodeURIComponent(payment.bankAccount.trim())}-compact2.png?accountName=${encodeURIComponent(payment.bankAccountName.trim() || profile.name)}`
+      : "";
 
   if (loading) {
     return (
@@ -321,6 +455,141 @@ export default function ProfilePage() {
 
         <button className="btn btn-primary" type="submit" disabled={saving} style={{ marginTop: "16px" }}>
           {saving ? "Đang lưu vào DB..." : "Lưu vào Database"}
+        </button>
+      </form>
+
+      <form
+        id="payment-qr"
+        className="card profile-form"
+        onSubmit={submitPayment}
+        style={{ marginTop: "20px" }}
+      >
+        <h3 style={{ marginTop: 0 }}>Thông tin thanh toán & Mã QR nhận tiền</h3>
+        <p className="muted" style={{ marginTop: "4px", marginBottom: "16px" }}>
+          Khi bạn ứng tiền phòng, bạn cùng phòng sẽ quét mã QR của bạn ở mục <strong>Chi phí</strong> để chuyển khoản. Bạn có thể cấu hình <strong>VietQR động</strong> (tự điền đúng số tiền nợ) và/hoặc tải lên <strong>ảnh QR cá nhân</strong> (ngân hàng / MoMo).
+        </p>
+
+        {paymentSaved && (
+          <div className="alert success">
+            ✅ Đã lưu thông tin thanh toán & mã QR thành công! Mục Chi phí của phòng đã được làm mới ngay lập tức.
+          </div>
+        )}
+
+        {paymentError && (
+          <div className="alert error">
+            ❌ {paymentError}
+          </div>
+        )}
+
+        <div className="form-grid">
+          <label>
+            Ngân hàng (VietQR động)
+            <select
+              value={payment.bankBin}
+              onChange={(e) => setPayment({ ...payment, bankBin: e.target.value })}
+            >
+              {POPULAR_BANKS.map((b) => (
+                <option key={b.bin || "none"} value={b.bin}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Số tài khoản ngân hàng
+            <input
+              value={payment.bankAccount}
+              onChange={(e) => setPayment({ ...payment, bankAccount: e.target.value })}
+              placeholder="VD: 0391234567 hoặc 190368..."
+            />
+          </label>
+
+          <label>
+            Tên chủ tài khoản
+            <input
+              value={payment.bankAccountName}
+              onChange={(e) => setPayment({ ...payment, bankAccountName: e.target.value })}
+              placeholder={profile.name ? profile.name.toUpperCase() : "NGUYEN VAN A"}
+            />
+          </label>
+
+          <label>
+            Tải lên ảnh QR cá nhân (PNG / JPG / WebP)
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleQrFileChange}
+            />
+          </label>
+        </div>
+
+        {(previewVietQrUrl || payment.qrImageUrl) && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "16px",
+              marginTop: "16px",
+            }}
+          >
+            {previewVietQrUrl && (
+              <div
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "10px",
+                  padding: "12px",
+                  textAlign: "center",
+                }}
+              >
+                <strong>Xem trước VietQR động</strong>
+                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 8px" }}>
+                  Khi thanh toán thật sẽ tự điền đúng số tiền nợ
+                </p>
+                <img
+                  src={previewVietQrUrl}
+                  alt="Xem trước mã VietQR"
+                  referrerPolicy="no-referrer"
+                  style={{ maxWidth: "200px", width: "100%", borderRadius: "8px" }}
+                />
+              </div>
+            )}
+
+            {payment.qrImageUrl && (
+              <div
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "10px",
+                  padding: "12px",
+                  textAlign: "center",
+                }}
+              >
+                <strong>Ảnh QR cá nhân đã tải lên</strong>
+                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 8px" }}>
+                  Ảnh QR tĩnh hiển thị khi đối soát
+                </p>
+                <img
+                  src={payment.qrImageUrl}
+                  alt="Ảnh QR cá nhân"
+                  style={{ maxWidth: "200px", maxHeight: "240px", objectFit: "contain", borderRadius: "8px" }}
+                />
+                <div style={{ marginTop: "8px" }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ fontSize: "12px", padding: "4px 10px" }}
+                    onClick={() => setPayment({ ...payment, qrImageUrl: "" })}
+                  >
+                    Xóa ảnh QR này
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <button className="btn btn-primary" type="submit" disabled={paymentSaving} style={{ marginTop: "16px" }}>
+          {paymentSaving ? "Đang lưu mã QR..." : "Lưu thông tin thanh toán & mã QR"}
         </button>
       </form>
     </>

@@ -643,3 +643,16 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
   2. Người nhận tiền gọi `PUT /rooms/:roomId/settlements/:settlementId`:
      - `{ "action": "CONFIRM" }`: Xác nhận đã nhận tiền → tự động tạo bút toán quyết toán (`category: "SETTLEMENT"`) trong Transaction để triệt tiêu công nợ, xóa cache Redis và gửi thông báo đã quyết toán cho người trả.
      - `{ "action": "REJECT", "note": "..." }`: Báo chưa nhận được tiền → giữ nguyên công nợ và gửi thông báo yêu cầu người trả kiểm tra/thanh toán lại.
+
+### 8.11. Cập nhật thông tin thanh toán & ảnh QR cá nhân (`PUT /users/payment-qr`)
+* **Mục đích:** Cho phép sinh viên cập nhật tài khoản ngân hàng (`bankBin`, `bankAccount`, `bankAccountName`) để tự động sinh **VietQR động** kèm số tiền nợ, và/hoặc tải lên **ảnh QR cá nhân** (`qrImageUrl` dạng `data:image/(png|jpeg|webp);base64,...` hoặc `https://`).
+* **Đồng bộ Cache:** Khi cập nhật thành công, backend tự động xóa cache Redis công nợ phòng (`room:{roomId}:balances`) để thành viên khác nhìn thấy mã QR mới ngay lập tức trên `/expenses` (cả `vietQrUrl` và `customQrUrl`).
+* **Request Body:**
+  ```json
+  {
+    "bankBin": "970422",
+    "bankAccount": "0391234567",
+    "bankAccountName": "NGUYEN VAN A",
+    "qrImageUrl": "data:image/png;base64,..."
+  }
+  ```

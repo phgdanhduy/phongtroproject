@@ -1,15 +1,15 @@
 {
-  "executedAt": "2026-12-06T17:52:37.016Z",
+  "executedAt": "2026-12-06T18:02:08.097Z",
   "nodeVersion": "v26.5.0",
-  "totalTests": 9,
-  "passed": 9,
+  "totalTests": 10,
+  "passed": 10,
   "failed": 0,
   "tests": [
     {
       "id": "HARDEN01-BUG01-RESEND",
       "description": "Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED",
       "status": "PASS",
-      "durationMs": 1.29,
+      "durationMs": 0.71,
       "details": {
         "resendAfterRejected": "ALLOWED",
         "bidirectionalPending": "BLOCKED",
@@ -20,7 +20,7 @@
       "id": "HARDEN02-PRIVACY-NULL",
       "description": "Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo",
       "status": "PASS",
-      "durationMs": 0.7,
+      "durationMs": 0.47,
       "details": {
         "unlockedMissingPhone": null,
         "lockedMaskedPhone": "0912*** (Chấp nhận ghép để xem)"
@@ -52,9 +52,9 @@
       "id": "HARDEN05-METRICS-OBSERVABILITY",
       "description": "GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters",
       "status": "PASS",
-      "durationMs": 75.66,
+      "durationMs": 48.66,
       "details": {
-        "startedAt": "2026-12-06T17:52:36.265Z",
+        "startedAt": "2026-12-06T18:02:07.404Z",
         "uptimeSeconds": 1,
         "redisConnected": false,
         "http": {
@@ -82,8 +82,8 @@
           "optimisticLockConflicts": 1
         },
         "process": {
-          "memoryRssMB": 70.63,
-          "heapUsedMB": 12.65
+          "memoryRssMB": 70.99,
+          "heapUsedMB": 12.62
         }
       }
     },
@@ -91,7 +91,7 @@
       "id": "HARDEN06-LOCKFILE-REDIS",
       "description": "backend/package-lock.json includes redis dependency for reproducible npm ci",
       "status": "PASS",
-      "durationMs": 2.19,
+      "durationMs": 1.93,
       "details": {
         "redisVersionInLockfile": "4.7.1"
       }
@@ -100,7 +100,7 @@
       "id": "HARDEN07-ADMIN-REMOVE-MEMBER",
       "description": "Admin can remove settled member, blocked for non-admin/self/unsettled debt (409)",
       "status": "PASS",
-      "durationMs": 64.41,
+      "durationMs": 53.62,
       "details": {
         "nonAdmin": "BLOCKED_403",
         "selfRemove": "BLOCKED_400",
@@ -112,7 +112,7 @@
       "id": "HARDEN08-OBSERVER-NOTIFICATIONS",
       "description": "Observer eventBus persists notifications for invites, room removal, and expenses",
       "status": "PASS",
-      "durationMs": 32.05,
+      "durationMs": 24.08,
       "details": {
         "emittedEvents": 3,
         "generatedNotifications": 4,
@@ -128,7 +128,7 @@
       "id": "HARDEN09-SETTLEMENT-TWO-PHASE",
       "description": "Two-phase settlement confirmation notifies creditor, supports REJECT (repay) and CONFIRM (settle debt)",
       "status": "PASS",
-      "durationMs": 31.73,
+      "durationMs": 31.98,
       "details": {
         "notificationsEmitted": [
           "SETTLEMENT_REQUESTED",
@@ -137,6 +137,17 @@
         ],
         "selfConfirmBlocked": 403,
         "confirmedExpenseId": 999
+      }
+    },
+    {
+      "id": "HARDEN10-PAYMENT-QR-UPDATE",
+      "description": "User can update VietQR bank info and custom QR image with XSS validation and debtSimplifier dual-QR output",
+      "status": "PASS",
+      "durationMs": 1.96,
+      "details": {
+        "svgRejected": 400,
+        "incompleteBankRejected": 400,
+        "dualQrGenerated": true
       }
     }
   ]

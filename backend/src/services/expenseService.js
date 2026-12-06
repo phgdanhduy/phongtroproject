@@ -251,7 +251,9 @@ async function getBalances(currentUserId, roomId) {
       totalOwed: owed,
       netBalance: paid - owed,
       bankBin: m.bankBin || null,
-      bankAccount: m.bankAccount || null
+      bankAccount: m.bankAccount || null,
+      bankAccountName: m.bankAccountName || null,
+      qrImageUrl: m.qrImageUrl || null
     };
   });
 
@@ -263,12 +265,16 @@ async function getBalances(currentUserId, roomId) {
     toUserId: t.toUser.userId,
     toName: t.toUser.fullName,
     amount: t.amount,
-    vietQrUrl: t.vietQrUrl
+    vietQrUrl: t.vietQrUrl,
+    customQrUrl: t.customQrUrl || null,
+    bankBin: t.toUser.bankBin || null,
+    bankAccount: t.toUser.bankAccount || null,
+    bankAccountName: t.toUser.bankAccountName || null
   }));
 
   const responsePayload = {
     totalRoomExpense,
-    memberBalances: memberBalances.map(({ bankBin, bankAccount, ...rest }) => rest),
+    memberBalances: memberBalances.map(({ bankBin, bankAccount, bankAccountName, qrImageUrl, ...rest }) => rest),
     settlementTransactions,
     simplifiedTransactions
   };
