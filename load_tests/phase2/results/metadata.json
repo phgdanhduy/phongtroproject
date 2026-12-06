@@ -1,0 +1,38 @@
+{
+  "commit": "127df76b9bd66f648bd400635372039ae6bde956",
+  "profile": "full",
+  "started_utc": "20261201T064448Z",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "logical_cpu": 4,
+  "affinity_cpu": 4,
+  "cpu_quota": "400000 100000",
+  "ram_bytes": 33658159104,
+  "memory_limit": "32212254720",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "requests": 1000,
+  "repeats": 5,
+  "warmup": 100,
+  "concurrency": [
+    1,
+    10,
+    25,
+    50,
+    100
+  ],
+  "dataset_sizes": [
+    1,
+    1000
+  ],
+  "node_env": "test",
+  "benchmark_client": "Python requests, one persistent session per worker",
+  "cpu_metric": "Node process CPU time / wall time, 100%=one core",
+  "rss_metric": "Node peak sampled RSS in MiB, 100ms interval",
+  "source": "git exact commit",
+  "node": "v22.23.4",
+  "npm": "10.8.2",
+  "postgres": "postgres (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "redis": "Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=d064f9f48c901a92",
+  "package_lock_sha256": "12b1873157ac536d3b357fe5a2977f558061653ed1d3a172d9fdbe79a484fbac",
+  "finished_utc": "2026-12-01T06:51:00.792114+00:00"
+}
