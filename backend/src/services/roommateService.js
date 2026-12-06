@@ -110,10 +110,19 @@ async function createRequest(currentUserId, { receiverId, message }) {
   const senderRoom = await roomRepository.findMemberAnyRoom(currentUserId);
   const roomId = senderRoom ? senderRoom.roomId : null;
 
-  const duplicateCheck = await roommateRequestRepository.findPendingRequest(currentUserId, targetId);
-  if (duplicateCheck) {
+  const existingRelation = await roommateRequestRepository.findActiveRelationshipBetween(currentUserId, targetId);
+  if (existingRelation) {
+    if (existingRelation.status === 'ACCEPTED') {
+      throw new AppError(
+        'Hai bạn đã kết nối với nhau rồi!',
+        400,
+        'ALREADY_MATCHED'
+      );
+    }
     throw new AppError(
-      'Bạn đã gửi lời mời tới sinh viên này rồi, vui lòng chờ họ phản hồi!',
+      existingRelation.senderId === currentUserId
+        ? 'Bạn đã gửi lời mời tới sinh viên này rồi, vui lòng chờ họ phản hồi!'
+        : 'Sinh viên này đã gửi lời mời cho bạn, vui lòng kiểm tra mục Lời mời đã nhận!',
       400,
       'REQUEST_ALREADY_PENDING'
     );

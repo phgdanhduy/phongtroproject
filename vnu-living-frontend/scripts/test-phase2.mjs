@@ -17,6 +17,7 @@ m.send(1,9001,'Hello');assert.equal(m.requests(1).sent.length,3);assert.throws((
 assert.equal(m.list(2,f).find(x=>x.userId===9001).matchStatus,'NONE');
 m.respond(1,1,'ACCEPT');assert.equal(m.list(1,f).find(x=>x.userId===9002).contact.isUnlocked,true);
 m.respond(2,1,'REJECT');assert.equal(m.list(2,f).find(x=>x.userId===9002).contact.isUnlocked,false);
+m.send(2,9002,'Resend after reject');assert.equal(m.list(2,f).find(x=>x.userId===9002).matchStatus,'PENDING');assert.throws(()=>m.send(2,9002,'again'));
 const room=mockRoom(1,'Test'); const other=room.members[1].userId;
 assert.equal(e.balances(room).settlementTransactions[0].amount,300000);
 assert.equal(e.balances(room).settlementTransactions[0].fromUserId,1);

@@ -1,4 +1,4 @@
-﻿class AppValidationError extends Error {
+class AppValidationError extends Error {
     constructor(message, errorCode = 'INVALID_SPLIT_PAYLOAD') {
         super(message);
         this.statusCode = 400;
@@ -119,7 +119,12 @@ class MeteredSplitStrategy extends ISplitStrategy {
             }
             const usage = newR - oldR;
             const computedAmount = Math.round(usage * price);
-            const effectiveTotal = totalAmount || computedAmount;
+            if (totalAmount !== undefined && totalAmount !== null && Math.abs(Number(totalAmount) - computedAmount) > 1) {
+                throw new AppValidationError(
+                    `Tổng tiền hóa đơn (${totalAmount}) không khớp kết quả tính theo chỉ số (${computedAmount})`
+                );
+            }
+            const effectiveTotal = computedAmount;
             const baseShare = Math.floor(effectiveTotal / roomMembers.length);
             const remainder = effectiveTotal - baseShare * roomMembers.length;
 

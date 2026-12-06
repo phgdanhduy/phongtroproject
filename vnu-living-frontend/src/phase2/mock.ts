@@ -20,7 +20,7 @@ export const mockMatching = {
   requests(id: number) { return clone(state(id).requests); },
   send(id: number, target: number, message: string) {
     const s = state(id); const c = s.candidates.find(x => x.userId === target);
-    if (!c || c.matchStatus !== 'NONE') throw Error('Không thể gửi lời mời trùng.');
+    if (!c || (c.matchStatus !== 'NONE' && c.matchStatus !== 'REJECTED')) throw Error('Không thể gửi lời mời trùng.');
     c.matchStatus = 'PENDING'; s.requests.sent.push({ id: s.next++, receiverId: target, receiverName: c.fullName, message, status: 'PENDING', createdAt: date() });
   },
   respond(id: number, requestId: number, action: 'ACCEPT' | 'REJECT') {

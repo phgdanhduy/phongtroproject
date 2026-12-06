@@ -9,6 +9,19 @@ async function findPendingRequest(senderId, receiverId) {
   return result.rows[0] || null;
 }
 
+async function findActiveRelationshipBetween(userAId, userBId) {
+  const result = await query(
+    `SELECT id, sender_id AS "senderId", receiver_id AS "receiverId", status
+     FROM roommate_requests
+     WHERE ((sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1))
+       AND status IN ('ACCEPTED', 'PENDING')
+     ORDER BY CASE status WHEN 'ACCEPTED' THEN 1 ELSE 2 END, created_at DESC
+     LIMIT 1`,
+    [userAId, userBId]
+  );
+  return result.rows[0] || null;
+}
+
 async function findPendingRoomInvite(receiverId, roomId) {
   const result = await query(
     `SELECT id FROM roommate_requests
@@ -88,7 +101,7 @@ async function findAllRelationshipsForUser(userId) {
      ORDER BY CASE status
        WHEN 'ACCEPTED' THEN 1
        WHEN 'PENDING' THEN 2
-       ELSE 3 END`,
+       ELSE 3 END, created_at DESC`,
     [userId]
   );
   const map = new Map();
@@ -133,6 +146,7 @@ async function updateStatus(id, status, roomId = null) {
 
 module.exports = {
   findPendingRequest,
+  findActiveRelationshipBetween,
   findPendingRoomInvite,
   findById,
   create,
