@@ -4,6 +4,7 @@ const {
   getMyRoom,
   updateRoom,
   addMember,
+  removeMember,
   deleteRoom,
   leaveRoom,
   getRoomInvitations
@@ -23,6 +24,7 @@ router.get('/my', getMyRoom);
 router.put('/:roomId', updateRoom);
 router.get('/:roomId/invitations', getRoomInvitations);
 router.post('/:roomId/members', addMember);
+router.delete('/:roomId/members/:userId', removeMember);
 router.delete('/:roomId', deleteRoom);
 router.post('/:roomId/leave', leaveRoom);
 

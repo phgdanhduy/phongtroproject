@@ -599,3 +599,15 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
   }
   ```
 * **Lưu ý Distributed Rate Limiting:** Các endpoint `/auth/login` (`10 req/phút`) và `/roommates`, `/matching/*` (`40 req/phút`) sử dụng bộ đếm phân tán Redis (`INCR` + `EXPIRE`) kèm fallback tự động về RAM khi Redis tắt; response trả kèm header `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` và `X-RateLimit-Store: redis | memory`.
+
+### 8.8. Trưởng phòng xóa thành viên khỏi phòng (`DELETE /rooms/:roomId/members/:userId`)
+* **Quyền hạn:** Chỉ Trưởng phòng (`ADMIN`) mới được xóa thành viên khác (`403 FORBIDDEN_NOT_ADMIN` nếu là `MEMBER`; `400 CANNOT_REMOVE_SELF` nếu tự xóa chính mình).
+* **Bảo toàn công nợ (Data Integrity):** Chặn xóa nếu thành viên đang có số dư ròng chưa quyết toán (`netBalance != 0`, trả `409 UNSETTLED_BALANCE`). Khi xóa thành công, tự động xóa cache Redis công nợ phòng (`room:{roomId}:balances`).
+* **Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "message": "Đã xóa thành viên khỏi phòng thành công",
+    "data": { "roomId": 1, "removedUserId": 3 }
+  }
+  ```

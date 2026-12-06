@@ -169,6 +169,15 @@ export const roomApi = {
     return res.json();
   },
 
+  async removeMember(roomId: number, userId: number): Promise<ApiResponse<any>> {
+    const token = authApi.getToken();
+    const res = await fetch(`${BASE_URL}/rooms/${roomId}/members/${userId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
   async updateRoom(roomId: number, data: { name?: string; campus?: string; addressOrBlock?: string }): Promise<ApiResponse<any>> {
     const token = authApi.getToken();
     const res = await fetch(`${BASE_URL}/rooms/${roomId}`, {

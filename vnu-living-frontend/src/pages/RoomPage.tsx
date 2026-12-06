@@ -186,6 +186,28 @@ export default function RoomPage() {
     }
   }
 
+  async function handleRemoveMember(userId: number, fullName: string) {
+    if (!room) return;
+    const confirmRemove = window.confirm(
+      `Bạn có chắc chắn muốn xóa thành viên "${fullName}" khỏi phòng "${room.name}" không?`
+    );
+    if (!confirmRemove) return;
+
+    try {
+      setError("");
+      setMsg("");
+      const res = await roomApi.removeMember(room.id, userId);
+      if (res.success) {
+        setMsg(`✅ Đã xóa "${fullName}" khỏi phòng thành công!`);
+        loadMyRoom();
+      } else {
+        setError(res.message || "Không thể xóa thành viên khỏi phòng");
+      }
+    } catch (err: any) {
+      setError(err.message || "Lỗi khi xóa thành viên");
+    }
+  }
+
   const currentUser = authApi.getUser();
   const currentMember = room?.members?.find((m) => m.userId === currentUser?.id);
   const isAdmin = currentMember?.role === "ADMIN";
@@ -386,15 +408,28 @@ export default function RoomPage() {
           <h4 style={{ marginTop: "16px" }}>Danh sách thành viên hiện tại trong phòng ({room.members?.length || 0}):</h4>
           <div className="member-grid">
             {room.members?.map((member) => (
-              <div className="member-card" key={member.userId}>
-                <div className="avatar">
-                  {member.fullName ? member.fullName.charAt(0).toUpperCase() : "U"}
+              <div className="member-card" key={member.userId} style={{ justifyContent: "space-between" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  <div className="avatar">
+                    {member.fullName ? member.fullName.charAt(0).toUpperCase() : "U"}
+                  </div>
+
+                  <div>
+                    <strong>{member.fullName}</strong>
+                    <span>MSSV: {member.studentId} · <b>{member.role === "ADMIN" ? "Trưởng phòng (ADMIN)" : "Thành viên (MEMBER)"}</b></span>
+                  </div>
                 </div>
 
-                <div>
-                  <strong>{member.fullName}</strong>
-                  <span>MSSV: {member.studentId} · <b>{member.role === "ADMIN" ? "Trưởng phòng (ADMIN)" : "Thành viên (MEMBER)"}</b></span>
-                </div>
+                {isAdmin && member.userId !== currentUser?.id && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ color: "#d32f2f", borderColor: "#d32f2f", padding: "6px 10px", fontSize: "12px" }}
+                    onClick={() => handleRemoveMember(member.userId, member.fullName)}
+                  >
+                    Xóa khỏi phòng
+                  </button>
+                )}
               </div>
             ))}
           </div>

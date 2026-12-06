@@ -217,7 +217,7 @@ Chi tiết payload và schema xem tại **[API_CONTRACT.md](./API_CONTRACT.md)**
   - `PUT /api/matching/requests/:id` — Phản hồi lời mời (`ACCEPT` / `REJECT`)
 - **Quản lý phòng (Rooms):**
   - `POST /api/rooms` | `GET /api/rooms/my-room` | `PUT /api/rooms/:roomId` | `DELETE /api/rooms/:roomId`
-  - `POST /api/rooms/:roomId/members` | `GET /api/rooms/:roomId/invitations` | `POST /api/rooms/:roomId/leave`
+  - `POST /api/rooms/:roomId/members` | `DELETE /api/rooms/:roomId/members/:userId` | `GET /api/rooms/:roomId/invitations` | `POST /api/rooms/:roomId/leave`
 - **Chi tiêu & Công nợ (Expenses):**
   - `POST /api/rooms/:roomId/expenses` — Tạo hóa đơn theo Strategy Pattern (`EQUAL`, `CUSTOM`, `METERED`) & xóa Redis cache
   - `GET /api/rooms/:roomId/expenses` — Danh sách hóa đơn kèm `splitStrategy` và `version`

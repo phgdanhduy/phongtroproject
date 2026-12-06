@@ -91,6 +91,22 @@ async function leaveRoom(req, res, next) {
   }
 }
 
+async function removeMember(req, res, next) {
+  try {
+    const roomId = parseInt(req.params.roomId, 10);
+    const targetUserId = parseInt(req.params.userId, 10);
+    const result = await roomService.removeMember(req.user.id, roomId, targetUserId);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      data: result.data
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function getRoomInvitations(req, res, next) {
   try {
     const roomId = parseInt(req.params.roomId, 10);
@@ -110,6 +126,7 @@ module.exports = {
   getMyRoom,
   updateRoom,
   addMember,
+  removeMember,
   deleteRoom,
   leaveRoom,
   getRoomInvitations

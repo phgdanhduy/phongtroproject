@@ -14,6 +14,8 @@ const profileRepo = require('../../backend/src/repositories/profileRepository');
 const userRepo = require('../../backend/src/repositories/userRepository');
 const roomRepo = require('../../backend/src/repositories/roomRepository');
 const roommateService = require('../../backend/src/services/roommateService');
+const roomService = require('../../backend/src/services/roomService');
+const expenseRepo = require('../../backend/src/repositories/expenseRepository');
 const { createRateLimiter } = require('../../backend/src/middlewares/rateLimiter');
 const metrics = require('../../backend/src/utils/metrics');
 const app = require('../../backend/src/app');
@@ -173,6 +175,35 @@ async function main() {
     const redisPkg = lock.packages?.['node_modules/redis'];
     assert.ok(redisPkg && redisPkg.version);
     return { redisVersionInLockfile: redisPkg.version };
+  });
+
+  await runTest('HARDEN07-ADMIN-REMOVE-MEMBER', 'Admin can remove settled member, blocked for non-admin/self/unsettled debt (409)', async () => {
+    let removedCalled = false;
+    roomRepo.findMember = async (roomId, uid) => {
+      if (uid === 1) return { id: 1, roomId, userId: 1, role: 'ADMIN' };
+      if (uid === 2) return { id: 2, roomId, userId: 2, role: 'MEMBER' };
+      if (uid === 3) return { id: 3, roomId, userId: 3, role: 'MEMBER' };
+      return null;
+    };
+    roomRepo.removeMember = async () => { removedCalled = true; };
+    expenseRepo.getTotalsPaidByRoomId = async () => [{ payer_id: 1, totalPaid: 600000 }];
+    expenseRepo.getTotalsOwedByRoomId = async () => [{ user_id: 2, totalOwed: 300000 }];
+
+    // Non-admin cannot kick
+    await assert.rejects(() => roomService.removeMember(2, 1, 3), (e) => e.errorCode === 'FORBIDDEN_NOT_ADMIN');
+
+    // Admin cannot kick self
+    await assert.rejects(() => roomService.removeMember(1, 1, 1), (e) => e.errorCode === 'CANNOT_REMOVE_SELF');
+
+    // Unsettled debt (user 2 owes 300k) -> blocked with 409 UNSETTLED_BALANCE
+    await assert.rejects(() => roomService.removeMember(1, 1, 2), (e) => e.errorCode === 'UNSETTLED_BALANCE' && e.statusCode === 409);
+
+    // Settled member (user 3 has 0 paid / 0 owed) -> removed cleanly
+    const res = await roomService.removeMember(1, 1, 3);
+    assert.equal(removedCalled, true);
+    assert.equal(res.data.removedUserId, 3);
+
+    return { nonAdmin: 'BLOCKED_403', selfRemove: 'BLOCKED_400', unsettledDebt: 'BLOCKED_409', settledMember: 'REMOVED_200' };
   });
 
   const summary = {

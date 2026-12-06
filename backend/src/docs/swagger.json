@@ -1166,6 +1166,51 @@
           }
         }
       }
+    },
+    "/rooms/{roomId}/members/{userId}": {
+      "delete": {
+        "tags": [
+          "Quản lý Phòng trọ (Rooms)"
+        ],
+        "summary": "Trưởng phòng (ADMIN) xóa thành viên khỏi phòng (chặn nếu còn công nợ chưa quyết toán)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã xóa thành viên khỏi phòng thành công"
+          },
+          "403": {
+            "description": "Chỉ trưởng phòng (ADMIN) mới có quyền"
+          },
+          "404": {
+            "description": "Thành viên không thuộc phòng"
+          },
+          "409": {
+            "description": "Thành viên đang còn công nợ chưa quyết toán (UNSETTLED_BALANCE)"
+          }
+        }
+      }
     }
   }
 }

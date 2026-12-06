@@ -1,6 +1,9 @@
 const roomRepository = require('../repositories/roomRepository');
 const userRepository = require('../repositories/userRepository');
 const roommateRequestRepository = require('../repositories/roommateRequestRepository');
+const expenseRepository = require('../repositories/expenseRepository');
+const { deleteCache } = require('../config/redis');
+const metrics = require('../utils/metrics');
 const { AppError } = require('../utils/errors');
 
 async function createRoom(userId, { name, campus = 'HOA_LAC', addressOrBlock }, userInfo) {
@@ -160,7 +163,59 @@ async function leaveRoom(currentUserId, roomId) {
   }
 
   await roomRepository.removeMember(roomId, currentUserId);
+  await deleteCache(`room:${roomId}:balances`);
+  metrics.recordCacheInvalidation();
   return { message: 'Đã rời khỏi phòng thành công' };
+}
+
+async function removeMember(currentUserId, roomId, targetUserId) {
+  if (!roomId || !targetUserId || Number.isNaN(targetUserId)) {
+    throw new AppError('Thiếu thông tin phòng hoặc thành viên cần xóa', 400, 'INVALID_INPUT');
+  }
+
+  const requesterRole = await roomRepository.findMember(roomId, currentUserId);
+  if (!requesterRole) {
+    throw new AppError('Bạn không thuộc phòng trọ này', 403, 'FORBIDDEN');
+  }
+
+  if (requesterRole.role !== 'ADMIN') {
+    throw new AppError('Chỉ trưởng phòng (ADMIN) mới có quyền xóa thành viên khỏi phòng', 403, 'FORBIDDEN_NOT_ADMIN');
+  }
+
+  if (targetUserId === currentUserId) {
+    throw new AppError('Bạn không thể tự xóa chính mình. Hãy dùng chức năng Rời phòng hoặc Giải tán phòng.', 400, 'CANNOT_REMOVE_SELF');
+  }
+
+  const targetMember = await roomRepository.findMember(roomId, targetUserId);
+  if (!targetMember) {
+    throw new AppError('Thành viên này không thuộc phòng trọ', 404, 'MEMBER_NOT_FOUND');
+  }
+
+  // Bảo toàn dữ liệu công nợ: chặn xóa nếu thành viên đang có số dư ròng != 0đ
+  const [paidRows, owedRows] = await Promise.all([
+    expenseRepository.getTotalsPaidByRoomId(roomId),
+    expenseRepository.getTotalsOwedByRoomId(roomId)
+  ]);
+  const paid = Number(paidRows.find(r => Number(r.payer_id) === targetUserId)?.totalPaid || 0);
+  const owed = Number(owedRows.find(r => Number(r.user_id) === targetUserId)?.totalOwed || 0);
+  const netBalance = Math.round(paid - owed);
+
+  if (Math.abs(netBalance) > 1) {
+    throw new AppError(
+      `Không thể xóa thành viên đang còn công nợ chưa quyết toán (${netBalance.toLocaleString('vi-VN')}đ). Vui lòng xử lý hóa đơn liên quan trước.`,
+      409,
+      'UNSETTLED_BALANCE'
+    );
+  }
+
+  await roomRepository.removeMember(roomId, targetUserId);
+  await deleteCache(`room:${roomId}:balances`);
+  metrics.recordCacheInvalidation();
+
+  return {
+    message: 'Đã xóa thành viên khỏi phòng thành công',
+    data: { roomId, removedUserId: targetUserId }
+  };
 }
 
 async function getRoomInvitations(roomId) {
@@ -174,5 +229,6 @@ module.exports = {
   updateRoom,
   deleteRoom,
   leaveRoom,
+  removeMember,
   getRoomInvitations
 };

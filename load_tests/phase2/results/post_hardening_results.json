@@ -1,15 +1,15 @@
 {
-  "executedAt": "2026-12-06T10:51:01.553Z",
+  "executedAt": "2026-12-06T17:08:02.894Z",
   "nodeVersion": "v26.5.0",
-  "totalTests": 6,
-  "passed": 6,
+  "totalTests": 7,
+  "passed": 7,
   "failed": 0,
   "tests": [
     {
       "id": "HARDEN01-BUG01-RESEND",
       "description": "Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED",
       "status": "PASS",
-      "durationMs": 0.8,
+      "durationMs": 0.85,
       "details": {
         "resendAfterRejected": "ALLOWED",
         "bidirectionalPending": "BLOCKED",
@@ -20,7 +20,7 @@
       "id": "HARDEN02-PRIVACY-NULL",
       "description": "Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo",
       "status": "PASS",
-      "durationMs": 0.63,
+      "durationMs": 0.73,
       "details": {
         "unlockedMissingPhone": null,
         "lockedMaskedPhone": "0912*** (Chấp nhận ghép để xem)"
@@ -30,7 +30,7 @@
       "id": "HARDEN03-METERED-VALIDATE",
       "description": "Server-side METERED validation rejects tampered totalAmount",
       "status": "PASS",
-      "durationMs": 0.38,
+      "durationMs": 0.33,
       "details": {
         "validTotal": 450000,
         "tamperedTotal": 500000,
@@ -41,7 +41,7 @@
       "id": "HARDEN04-RATELIMIT-MEMORY-FALLBACK",
       "description": "Rate Limiter falls back to memory Map when Redis is offline and blocks > max with HTTP 429",
       "status": "PASS",
-      "durationMs": 0.41,
+      "durationMs": 0.36,
       "details": {
         "store": "memory",
         "passed": 3,
@@ -52,14 +52,14 @@
       "id": "HARDEN05-METRICS-OBSERVABILITY",
       "description": "GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters",
       "status": "PASS",
-      "durationMs": 50.12,
+      "durationMs": 74.28,
       "details": {
-        "startedAt": "2026-12-06T10:51:01.036Z",
+        "startedAt": "2026-12-06T17:08:01.997Z",
         "uptimeSeconds": 1,
         "redisConnected": false,
         "http": {
           "totalRequests": 1,
-          "avgLatencyMs": 3.85,
+          "avgLatencyMs": 4.85,
           "statusCounts": {
             "2xx": 1,
             "3xx": 0,
@@ -82,8 +82,8 @@
           "optimisticLockConflicts": 1
         },
         "process": {
-          "memoryRssMB": 70.52,
-          "heapUsedMB": 12.47
+          "memoryRssMB": 80.41,
+          "heapUsedMB": 12.54
         }
       }
     },
@@ -91,9 +91,21 @@
       "id": "HARDEN06-LOCKFILE-REDIS",
       "description": "backend/package-lock.json includes redis dependency for reproducible npm ci",
       "status": "PASS",
-      "durationMs": 1.63,
+      "durationMs": 3.07,
       "details": {
         "redisVersionInLockfile": "4.7.1"
+      }
+    },
+    {
+      "id": "HARDEN07-ADMIN-REMOVE-MEMBER",
+      "description": "Admin can remove settled member, blocked for non-admin/self/unsettled debt (409)",
+      "status": "PASS",
+      "durationMs": 60.28,
+      "details": {
+        "nonAdmin": "BLOCKED_403",
+        "selfRemove": "BLOCKED_400",
+        "unsettledDebt": "BLOCKED_409",
+        "settledMember": "REMOVED_200"
       }
     }
   ]
