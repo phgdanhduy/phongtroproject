@@ -376,6 +376,55 @@ async function main() {
     return { pendingBlocked: 409, debtBlocked: 409, leftAndDisconnected: disconnected, clearedRoomSettlements };
   });
 
+  await runTest('HARDEN12-PROFILE-DISTANCE-RADIUS', 'Profile stores distanceKm accurately and Matching filters candidates by radiusKm and exposes distanceKm', async () => {
+    const userService = require('../../backend/src/services/userService');
+
+    // 1. Invalid distanceKm rejected with 400
+    await assert.rejects(
+      () => userService.updateProfile(4, { faculty: 'Ngoại ngữ', campus: 'NOI_THANH', district: 'Cầu Giấy', distanceKm: -3 }),
+      (e) => e.statusCode === 400 && e.errorCode === 'INVALID_DISTANCE_KM'
+    );
+
+    // 2. Valid NOI_THANH profile saves distanceKm and clears dormBuilding
+    let upsertedPayload = null;
+    profileRepo.upsert = async (_uid, data) => {
+      upsertedPayload = data;
+      return { updatedAt: new Date().toISOString() };
+    };
+    await userService.updateProfile(4, {
+      faculty: 'Trường Ngoại ngữ',
+      cohort: 'K67',
+      campus: 'NOI_THANH',
+      dormBuilding: 'A1',
+      district: 'Cầu Giấy',
+      distanceKm: 1.5,
+      phone: '0934567894',
+      zalo: '0934567894',
+      budget: 2500000,
+    });
+    assert.equal(upsertedPayload.dormBuilding, null);
+    assert.equal(upsertedPayload.district, 'Cầu Giấy');
+    assert.equal(upsertedPayload.distanceKm, 1.5);
+
+    // 3. Matching filters by radiusKm=2 (keeps 1.5km, excludes 3.0km & null) and returns distanceKm
+    profileRepo.findByUserId = async () => ({
+      user_id: 1, campus: 'NOI_THANH', budget: 2000000, sleep_schedule: 'NIGHT_OWL', cleanliness: 4, noise_level: 'QUIET',
+    });
+    roommateRequestRepo.findAllRelationshipsForUser = async () => new Map();
+    profileRepo.findRoommates = async () => [
+      { userId: 4, fullName: 'Phạm Văn D', campus: 'NOI_THANH', district: 'Cầu Giấy', distanceKm: '1.50', budget: 2500000, sleepSchedule: 'NIGHT_OWL', cleanliness: 4, noiseLevel: 'NORMAL' },
+      { userId: 5, fullName: 'Hoàng Minh E', campus: 'NOI_THANH', district: 'Nam Từ Liêm', distanceKm: '3.00', budget: 2000000, sleepSchedule: 'EARLY', cleanliness: 4, noiseLevel: 'QUIET' },
+      { userId: 6, fullName: 'Sinh viên chưa nhập km', campus: 'NOI_THANH', district: 'Đống Đa', distanceKm: null, locationDetail: 'Đống Đa', budget: 2000000, sleepSchedule: 'EARLY', cleanliness: 4, noiseLevel: 'QUIET' },
+    ];
+
+    const matched = await roommateService.getRoommates({ campus: 'NOI_THANH', radiusKm: '2', currentUserId: 1 });
+    assert.equal(matched.length, 1);
+    assert.equal(matched[0].userId, 4);
+    assert.equal(matched[0].distanceKm, 1.5);
+
+    return { invalidDistanceBlocked: 400, savedDistanceKm: 1.5, filteredRadius2KmCount: matched.length };
+  });
+
   const summary = {
     executedAt: new Date().toISOString(),
     nodeVersion: process.version,

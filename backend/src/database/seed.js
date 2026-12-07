@@ -87,6 +87,7 @@ async function seedData() {
         locationDetail: 'Khu vực Cầu Giấy (bán kính < 2km)',
         dormBuilding: null,
         district: 'Cầu Giấy',
+        distanceKm: 1.5,
         phone: '0934567894',
         zalo: '0934567894',
         budget: 2500000,
@@ -100,9 +101,10 @@ async function seedData() {
         faculty: 'Khoa Luật',
         cohort: 'K66',
         campus: 'NOI_THANH',
-        locationDetail: 'Khu vực Mễ Trì / Nam Từ Liêm',
+        locationDetail: 'Khu vực Mễ Trì / Nam Từ Liêm (3km)',
         dormBuilding: null,
         district: 'Nam Từ Liêm',
+        distanceKm: 3.0,
         phone: '0978901235',
         zalo: '0978901235',
         budget: 2000000,
@@ -119,10 +121,10 @@ async function seedData() {
         const userId = uRes.rows[0].id;
         await query(
           `INSERT INTO profiles (
-             user_id, faculty, cohort, campus, location_detail, dorm_building, district, phone, zalo, budget,
+             user_id, faculty, cohort, campus, location_detail, dorm_building, district, distance_km, phone, zalo, budget,
              sleep_schedule, cleanliness, noise_level, smoking, has_pet, bio
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, false, false, $14)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, false, false, $15)
            ON CONFLICT (user_id) DO UPDATE SET
              faculty = EXCLUDED.faculty,
              cohort = EXCLUDED.cohort,
@@ -130,6 +132,7 @@ async function seedData() {
              location_detail = EXCLUDED.location_detail,
              dorm_building = EXCLUDED.dorm_building,
              district = EXCLUDED.district,
+             distance_km = EXCLUDED.distance_km,
              phone = EXCLUDED.phone,
              zalo = EXCLUDED.zalo,
              budget = EXCLUDED.budget,
@@ -145,6 +148,7 @@ async function seedData() {
             p.locationDetail,
             p.dormBuilding,
             p.district,
+            p.distanceKm ?? null,
             p.phone,
             p.zalo,
             p.budget,

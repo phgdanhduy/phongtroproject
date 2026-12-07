@@ -1,13 +1,17 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { userApi } from "../services/api";
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState({
-    faculty: "Công nghệ Thông tin",
+    faculty: "",
     cohort: "K68",
     campus: "HOA_LAC" as "HOA_LAC" | "NOI_THANH",
+    dormBuilding: "",
+    district: "",
+    distanceKm: "",
+    locationDetail: "",
     sleepSchedule: "NIGHT_OWL" as "EARLY" | "NIGHT_OWL",
     cleanliness: 4,
     noiseLevel: "QUIET" as "QUIET" | "NORMAL",
@@ -17,8 +21,46 @@ export default function OnboardingPage() {
     budget: 1500000
   });
 
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadCurrentProfile() {
+      try {
+        setLoading(true);
+        const res = await userApi.getMe();
+        if (!active) return;
+        if (res.success && res.data?.profile) {
+          const p = res.data.profile;
+          const h = p.habits || {};
+          setProfile({
+            faculty: p.faculty || "",
+            cohort: p.cohort || "K68",
+            campus: p.campus === "NOI_THANH" ? "NOI_THANH" : "HOA_LAC",
+            dormBuilding: p.dormBuilding || "",
+            district: p.district || "",
+            distanceKm: p.distanceKm !== null && p.distanceKm !== undefined ? String(p.distanceKm) : "",
+            locationDetail: p.locationDetail || "",
+            sleepSchedule: h.sleepSchedule === "EARLY" ? "EARLY" : "NIGHT_OWL",
+            cleanliness: h.cleanliness || 4,
+            noiseLevel: h.noiseLevel === "NORMAL" ? "NORMAL" : "QUIET",
+            smoking: !!h.smoking,
+            hasPet: !!h.hasPet,
+            bio: p.bio || "",
+            budget: p.budget || 1500000
+          });
+        }
+      } catch (err: any) {
+        if (active) setError(err.message || "Không thể tải hồ sơ hiện tại từ Database");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void loadCurrentProfile();
+    return () => { active = false; };
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -33,9 +75,13 @@ export default function OnboardingPage() {
       setError("");
 
       const payload = {
-        faculty: profile.faculty,
+        faculty: profile.faculty.trim(),
         cohort: profile.cohort,
         campus: profile.campus,
+        dormBuilding: profile.campus === "HOA_LAC" ? profile.dormBuilding.trim() || null : null,
+        district: profile.campus === "NOI_THANH" ? profile.district.trim() || null : null,
+        distanceKm: profile.campus === "NOI_THANH" && profile.distanceKm.trim() !== "" ? Number(profile.distanceKm) : null,
+        locationDetail: profile.locationDetail.trim() || null,
         budget: profile.budget,
         bio: profile.bio,
         habits: {
@@ -61,6 +107,16 @@ export default function OnboardingPage() {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="center-page">
+        <div className="card" style={{ padding: "40px", textAlign: "center" }}>
+          Đang nạp hồ sơ ở ghép từ PostgreSQL Docker...
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="center-page">
       <form className="form-card wide" onSubmit={submit}>
@@ -68,10 +124,10 @@ export default function OnboardingPage() {
           BƯỚC 1 / 1 · PROFILE VECTOR
         </div>
 
-        <h2>Thiết lập thói quen sinh hoạt</h2>
+        <h2>Thiết lập hồ sơ ở ghép</h2>
 
         <p className="muted">
-          Thông tin này được lưu vào PostgreSQL Docker để tìm kiếm bạn cùng phòng phù hợp.
+          Thông tin đồng bộ trực tiếp với PostgreSQL Docker, trang Thông tin cá nhân và thuật toán Tìm bạn cùng phòng.
         </p>
 
         {error && (
@@ -91,7 +147,7 @@ export default function OnboardingPage() {
                   faculty: e.target.value
                 })
               }
-              placeholder="Công nghệ Thông tin"
+              placeholder="VD: Công nghệ Thông tin"
               required
             />
           </label>
@@ -127,6 +183,62 @@ export default function OnboardingPage() {
               <option value="HOA_LAC">Hòa Lạc</option>
               <option value="NOI_THANH">Nội thành Hà Nội</option>
             </select>
+          </label>
+
+          {profile.campus === "HOA_LAC" ? (
+            <label>
+              Tòa KTX (Hòa Lạc)
+              <input
+                list="onboarding-dorms"
+                value={profile.dormBuilding}
+                onChange={(e) => setProfile({ ...profile, dormBuilding: e.target.value })}
+                placeholder="VD: A1, A2, Dom A..."
+              />
+              <datalist id="onboarding-dorms">
+                {["A1", "A2", "A3", "Dom A", "Dom B"].map((x) => (
+                  <option key={x} value={x} />
+                ))}
+              </datalist>
+            </label>
+          ) : (
+            <>
+              <label>
+                Quận / khu vực (Nội thành)
+                <input
+                  list="onboarding-districts"
+                  value={profile.district}
+                  onChange={(e) => setProfile({ ...profile, district: e.target.value })}
+                  placeholder="VD: Cầu Giấy, Thanh Xuân..."
+                />
+                <datalist id="onboarding-districts">
+                  {["Cầu Giấy", "Thanh Xuân", "Nam Từ Liêm", "Đống Đa", "Hai Bà Trưng"].map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
+              </label>
+
+              <label>
+                Khoảng cách tới trường (km)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={profile.distanceKm}
+                  onChange={(e) => setProfile({ ...profile, distanceKm: e.target.value })}
+                  placeholder="VD: 1.5 (dùng để lọc bán kính)"
+                />
+              </label>
+            </>
+          )}
+
+          <label>
+            Mô tả khu vực / địa điểm
+            <input
+              value={profile.locationDetail}
+              onChange={(e) => setProfile({ ...profile, locationDetail: e.target.value })}
+              placeholder={profile.campus === "HOA_LAC" ? "VD: Tòa A2 KTX Hòa Lạc" : "VD: Gần Xuân Thủy - Cầu Giấy"}
+            />
           </label>
 
           <label>
@@ -223,7 +335,18 @@ export default function OnboardingPage() {
           </label>
         </div>
 
-        <button className="btn btn-primary" type="submit" disabled={saving}>
+        <label style={{ marginTop: "12px" }}>
+          Giới thiệu bản thân & mong muốn ở ghép
+          <textarea
+            rows={3}
+            value={profile.bio}
+            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+            placeholder="Chia sẻ thêm về thói quen, khu vực mong muốn..."
+            style={{ width: "100%", marginTop: "6px", padding: "8px", borderRadius: "8px", border: "1px solid #ccc" }}
+          />
+        </label>
+
+        <button className="btn btn-primary" type="submit" disabled={saving} style={{ marginTop: "16px" }}>
           {saving ? "Đang lưu vào DB..." : "Hoàn thành & Lưu hồ sơ"}
         </button>
       </form>

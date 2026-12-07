@@ -15,6 +15,7 @@ async function upsert(userId, {
   locationDetail,
   dormBuilding,
   district,
+  distanceKm,
   phone,
   zalo,
   budget,
@@ -27,17 +28,18 @@ async function upsert(userId, {
 }) {
   const result = await query(
     `INSERT INTO profiles (
-       user_id, faculty, cohort, campus, location_detail, dorm_building, district, phone, zalo, budget,
+       user_id, faculty, cohort, campus, location_detail, dorm_building, district, distance_km, phone, zalo, budget,
        sleep_schedule, cleanliness, noise_level, smoking, has_pet, bio, updated_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, CURRENT_TIMESTAMP)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP)
      ON CONFLICT (user_id) DO UPDATE SET
        faculty = COALESCE(EXCLUDED.faculty, profiles.faculty),
        cohort = COALESCE(EXCLUDED.cohort, profiles.cohort),
        campus = COALESCE(EXCLUDED.campus, profiles.campus),
        location_detail = COALESCE(EXCLUDED.location_detail, profiles.location_detail),
-       dorm_building = COALESCE(EXCLUDED.dorm_building, profiles.dorm_building),
-       district = COALESCE(EXCLUDED.district, profiles.district),
+       dorm_building = CASE WHEN EXCLUDED.campus = 'NOI_THANH' THEN NULL ELSE COALESCE(EXCLUDED.dorm_building, profiles.dorm_building) END,
+       district = CASE WHEN EXCLUDED.campus = 'HOA_LAC' THEN NULL ELSE COALESCE(EXCLUDED.district, profiles.district) END,
+       distance_km = CASE WHEN EXCLUDED.campus = 'HOA_LAC' THEN NULL ELSE COALESCE(EXCLUDED.distance_km, profiles.distance_km) END,
        phone = COALESCE(EXCLUDED.phone, profiles.phone),
        zalo = COALESCE(EXCLUDED.zalo, profiles.zalo),
        budget = COALESCE(EXCLUDED.budget, profiles.budget),
@@ -57,6 +59,7 @@ async function upsert(userId, {
       locationDetail,
       dormBuilding,
       district,
+      distanceKm,
       phone,
       zalo,
       budget,
@@ -75,7 +78,8 @@ async function findRoommates({ campus, faculty, cohort, dormBuilding, district }
   let sql = `
     SELECT u.id AS "userId", u.full_name AS "fullName", u.student_id AS "studentId",
            p.faculty, p.cohort, p.campus, p.location_detail AS "locationDetail",
-           p.dorm_building AS "dormBuilding", p.district, p.phone, p.zalo,
+           p.dorm_building AS "dormBuilding", p.district, p.distance_km AS "distanceKm",
+           p.phone, p.zalo,
            p.budget, p.sleep_schedule AS "sleepSchedule", p.cleanliness,
            p.noise_level AS "noiseLevel", p.smoking, p.has_pet AS "hasPet", p.bio
     FROM users u

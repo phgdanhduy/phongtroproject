@@ -104,6 +104,11 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS zalo VARCHAR(100);
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS dorm_building VARCHAR(100);
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS district VARCHAR(100);
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS distance_km NUMERIC(5, 2);
+
+-- Backfill distance_km for existing seeded inner-city profiles when missing
+UPDATE profiles SET distance_km = 1.5 WHERE campus = 'NOI_THANH' AND district = 'Cầu Giấy' AND distance_km IS NULL;
+UPDATE profiles SET distance_km = 3.0 WHERE campus = 'NOI_THANH' AND district = 'Nam Từ Liêm' AND distance_km IS NULL;
 
 ALTER TABLE users
     ADD COLUMN IF NOT EXISTS bank_bin VARCHAR(20),

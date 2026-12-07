@@ -32,6 +32,8 @@ async function getUserWithProfileAndRoom(userId) {
             u.bank_bin AS "bankBin", u.bank_account AS "bankAccount",
             u.bank_account_name AS "bankAccountName", u.qr_image_url AS "qrImageUrl",
             p.faculty, p.cohort, p.campus, p.location_detail AS "locationDetail",
+            p.dorm_building AS "dormBuilding", p.district, p.distance_km AS "distanceKm",
+            p.phone, p.zalo,
             p.budget, p.sleep_schedule AS "sleepSchedule", p.cleanliness,
             p.noise_level AS "noiseLevel", p.smoking, p.has_pet AS "hasPet", p.bio,
             rm.room_id AS "roomId"

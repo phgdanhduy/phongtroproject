@@ -98,6 +98,11 @@ async function getMe(userId) {
       cohort: row.cohort,
       campus: row.campus,
       locationDetail: row.locationDetail,
+      dormBuilding: row.dormBuilding || null,
+      district: row.district || null,
+      distanceKm: row.distanceKm !== null && row.distanceKm !== undefined ? Number(row.distanceKm) : null,
+      phone: row.phone || null,
+      zalo: row.zalo || null,
       budget: row.budget,
       habits: {
         sleepSchedule: row.sleepSchedule,
@@ -128,6 +133,11 @@ async function updateProfile(userId, profileData) {
     cohort,
     campus,
     locationDetail,
+    dormBuilding,
+    district,
+    distanceKm,
+    phone,
+    zalo,
     budget,
     habits = {},
     bio,
@@ -142,11 +152,40 @@ async function updateProfile(userId, profileData) {
     hasPet = false
   } = habits;
 
+  const parsedDistanceKm =
+    distanceKm !== undefined && distanceKm !== null && String(distanceKm).trim() !== ''
+      ? Number(distanceKm)
+      : null;
+
+  if (parsedDistanceKm !== null && (!Number.isFinite(parsedDistanceKm) || parsedDistanceKm < 0 || parsedDistanceKm > 100)) {
+    throw new AppError('Khoảng cách tới trường (km) phải nằm trong khoảng 0 đến 100 km.', 400, 'INVALID_DISTANCE_KM');
+  }
+
+  const normalizedDorm = campus === 'NOI_THANH' ? null : (dormBuilding !== undefined ? (String(dormBuilding || '').trim() || null) : undefined);
+  const normalizedDistrict = campus === 'HOA_LAC' ? null : (district !== undefined ? (String(district || '').trim() || null) : undefined);
+  const normalizedDistance = campus === 'HOA_LAC' ? null : (distanceKm !== undefined ? parsedDistanceKm : undefined);
+
+  let computedLocation = locationDetail !== undefined ? (String(locationDetail || '').trim() || null) : undefined;
+  if (!computedLocation) {
+    if (campus === 'HOA_LAC' && normalizedDorm) {
+      computedLocation = `Tòa ${normalizedDorm} KTX Hòa Lạc`;
+    } else if (campus === 'NOI_THANH' && normalizedDistrict) {
+      computedLocation = normalizedDistance != null
+        ? `Khu vực ${normalizedDistrict} (${normalizedDistance} km)`
+        : `Khu vực ${normalizedDistrict}`;
+    }
+  }
+
   const updated = await profileRepository.upsert(userId, {
     faculty,
     cohort,
     campus,
-    locationDetail,
+    locationDetail: computedLocation ?? null,
+    dormBuilding: normalizedDorm ?? null,
+    district: normalizedDistrict ?? null,
+    distanceKm: normalizedDistance ?? null,
+    phone: phone !== undefined ? (String(phone || '').trim() || null) : null,
+    zalo: zalo !== undefined ? (String(zalo || '').trim() || null) : null,
     budget,
     sleepSchedule,
     cleanliness,

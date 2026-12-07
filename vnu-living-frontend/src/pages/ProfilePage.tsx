@@ -63,6 +63,12 @@ export default function ProfilePage() {
     faculty: "",
     cohort: "K68",
     campus: "HOA_LAC" as "HOA_LAC" | "NOI_THANH",
+    dormBuilding: "",
+    district: "",
+    distanceKm: "",
+    locationDetail: "",
+    phone: "",
+    zalo: "",
     sleepSchedule: "NIGHT_OWL" as "EARLY" | "NIGHT_OWL",
     cleanliness: 4,
     noiseLevel: "QUIET" as "QUIET" | "NORMAL",
@@ -115,6 +121,12 @@ export default function ProfilePage() {
           faculty: p.faculty || "",
           cohort: p.cohort || "K68",
           campus: (p.campus === "NOI_THANH" ? "NOI_THANH" : "HOA_LAC"),
+          dormBuilding: p.dormBuilding || "",
+          district: p.district || "",
+          distanceKm: p.distanceKm !== null && p.distanceKm !== undefined ? String(p.distanceKm) : "",
+          locationDetail: p.locationDetail || "",
+          phone: p.phone || "",
+          zalo: p.zalo || "",
           sleepSchedule: (h.sleepSchedule === "EARLY" ? "EARLY" : "NIGHT_OWL"),
           cleanliness: h.cleanliness || 4,
           noiseLevel: (h.noiseLevel === "NORMAL" ? "NORMAL" : "QUIET"),
@@ -161,9 +173,15 @@ export default function ProfilePage() {
       setError("");
 
       const payload = {
-        faculty: profile.faculty,
+        faculty: profile.faculty.trim(),
         cohort: profile.cohort,
         campus: profile.campus,
+        dormBuilding: profile.campus === "HOA_LAC" ? profile.dormBuilding.trim() || null : null,
+        district: profile.campus === "NOI_THANH" ? profile.district.trim() || null : null,
+        distanceKm: profile.campus === "NOI_THANH" && profile.distanceKm.trim() !== "" ? Number(profile.distanceKm) : null,
+        locationDetail: profile.locationDetail.trim() || null,
+        phone: profile.phone.trim() || null,
+        zalo: profile.zalo.trim() || null,
         budget: profile.budget,
         bio: profile.bio,
         habits: {
@@ -341,6 +359,80 @@ export default function ProfilePage() {
               <option value="HOA_LAC">Hòa Lạc</option>
               <option value="NOI_THANH">Nội thành Hà Nội</option>
             </select>
+          </label>
+
+          {profile.campus === "HOA_LAC" ? (
+            <label>
+              Tòa KTX (Hòa Lạc)
+              <input
+                list="profile-dorms"
+                value={profile.dormBuilding}
+                onChange={(e) => setProfile({ ...profile, dormBuilding: e.target.value })}
+                placeholder="VD: A1, A2, Dom A..."
+              />
+              <datalist id="profile-dorms">
+                {["A1", "A2", "A3", "Dom A", "Dom B"].map((x) => (
+                  <option key={x} value={x} />
+                ))}
+              </datalist>
+            </label>
+          ) : (
+            <>
+              <label>
+                Quận / khu vực (Nội thành)
+                <input
+                  list="profile-districts"
+                  value={profile.district}
+                  onChange={(e) => setProfile({ ...profile, district: e.target.value })}
+                  placeholder="VD: Cầu Giấy, Thanh Xuân..."
+                />
+                <datalist id="profile-districts">
+                  {["Cầu Giấy", "Thanh Xuân", "Nam Từ Liêm", "Đống Đa", "Hai Bà Trưng"].map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
+              </label>
+
+              <label>
+                Khoảng cách tới trường (km)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={profile.distanceKm}
+                  onChange={(e) => setProfile({ ...profile, distanceKm: e.target.value })}
+                  placeholder="VD: 1.5 (dùng để lọc bán kính)"
+                />
+              </label>
+            </>
+          )}
+
+          <label>
+            Mô tả khu vực / địa điểm
+            <input
+              value={profile.locationDetail}
+              onChange={(e) => setProfile({ ...profile, locationDetail: e.target.value })}
+              placeholder={profile.campus === "HOA_LAC" ? "VD: Tòa A2 KTX Hòa Lạc" : "VD: Gần Xuân Thủy - Cầu Giấy"}
+            />
+          </label>
+
+          <label>
+            Số điện thoại (Ẩn đến khi ghép thành công)
+            <input
+              value={profile.phone}
+              onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+              placeholder="VD: 0912345678"
+            />
+          </label>
+
+          <label>
+            Zalo (Ẩn đến khi ghép thành công)
+            <input
+              value={profile.zalo}
+              onChange={(e) => setProfile({ ...profile, zalo: e.target.value })}
+              placeholder="VD: 0912345678"
+            />
           </label>
 
           <label>

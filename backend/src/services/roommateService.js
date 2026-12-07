@@ -14,6 +14,14 @@ function maskPhoneNumber(phone) {
   return `${cleaned.substring(0, 4)}*** (Chấp nhận ghép để xem)`;
 }
 
+function resolveDistanceKm(row) {
+  if (row.distanceKm !== null && row.distanceKm !== undefined && Number.isFinite(Number(row.distanceKm))) {
+    return Number(row.distanceKm);
+  }
+  const match = String(row.locationDetail || '').match(/(\d+(?:\.\d+)?)\s*km/i);
+  return match ? parseFloat(match[1]) : null;
+}
+
 async function getRoommates({ campus, faculty, cohort, dormBuilding, district, radiusKm, currentUserId }) {
   const rows = await profileRepository.findRoommates({ campus, faculty, cohort, dormBuilding, district });
 
@@ -35,14 +43,10 @@ async function getRoommates({ campus, faculty, cohort, dormBuilding, district, r
     if (!radiusKm) return true;
     const maxRadius = parseFloat(radiusKm);
     if (isNaN(maxRadius)) return true;
-    
-    // Nếu trong locationDetail có ghi ví dụ "bán kính < 2km" thì trích xuất số
-    const match = String(row.locationDetail || '').match(/(\d+(\.\d+)?)\s*km/i);
-    if (match) {
-      const dist = parseFloat(match[1]);
-      return dist <= maxRadius;
-    }
-    return true;
+
+    const dist = resolveDistanceKm(row);
+    if (dist === null) return false;
+    return dist <= maxRadius;
   });
 
   const candidates = candidateRows.map(row => {
@@ -54,6 +58,7 @@ async function getRoommates({ campus, faculty, cohort, dormBuilding, district, r
     // 2. Kiểm tra trạng thái kết nối & Cơ chế Mutual Privacy Gate
     const matchStatus = relationshipsMap.get(row.userId) || 'NONE';
     const isUnlocked = matchStatus === 'ACCEPTED';
+    const distanceKm = resolveDistanceKm(row);
 
     const contact = {
       phone: isUnlocked ? (row.phone || null) : maskPhoneNumber(row.phone),
@@ -71,6 +76,7 @@ async function getRoommates({ campus, faculty, cohort, dormBuilding, district, r
       locationDetail: row.locationDetail,
       dormBuilding: row.dormBuilding || null,
       district: row.district || null,
+      distanceKm,
       budget: Number(row.budget) || 1500000,
       habits: {
         sleepSchedule: row.sleepSchedule,
