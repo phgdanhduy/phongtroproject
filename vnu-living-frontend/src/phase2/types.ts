@@ -1,5 +1,5 @@
 export type Campus = 'HOA_LAC' | 'NOI_THANH';
-export type MatchStatus = 'NONE' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export type MatchStatus = 'NONE' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'LEFT';
 export interface Contact { phone: string | null; zalo: string | null; isUnlocked: boolean }
 export interface Candidate {
   userId: number; fullName: string; studentId?: string; faculty?: string | null; cohort?: string | null;

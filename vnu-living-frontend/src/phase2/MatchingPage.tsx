@@ -5,7 +5,7 @@ import { matchingApi } from './api';
 import { isMock } from './mode';
 import type { Candidate, Filters, Contact, MatchStatus, Requests } from './types';
 const initial: Filters = { campus: '', dormBuilding: '', district: '', radiusKm: '' };
-const statusText: Record<MatchStatus, string> = { NONE: 'Chưa kết nối', PENDING: 'Đang chờ phản hồi', ACCEPTED: 'Đã kết nối', REJECTED: 'Đã từ chối' };
+const statusText: Record<MatchStatus, string> = { NONE: 'Chưa kết nối', PENDING: 'Đang chờ phản hồi', ACCEPTED: 'Đã kết nối', REJECTED: 'Đã từ chối', LEFT: 'Đã rời phòng' };
 function ContactGate({ status, contact }: { status?: MatchStatus; contact?: Contact }) {
   return <div className="p2-contact">{status === 'ACCEPTED' && contact?.isUnlocked === true ? <><strong>🔓 Thông tin liên hệ</strong><p>SĐT: {contact.phone || 'Chưa cập nhật'}</p><p>Zalo: {contact.zalo || 'Chưa cập nhật'}</p></> : <p>🔒 SĐT/Zalo được ẩn cho đến khi kết nối được chấp nhận.</p>}</div>;
 }
@@ -54,12 +54,12 @@ export default function MatchingPage() {
       </form>
       {loading ? <p role="status">Đang tải danh sách...</p> : <div className="roommate-grid p2-cards">{people.map(p => {
         const status = statusFor(p); const score = p.compatibilityScore;
-        const canSend = status === 'NONE' || status === 'REJECTED';
-        const backendAllows = isMock || p.matchStatus === 'NONE' || p.matchStatus === 'REJECTED';
+        const canSend = status === 'NONE' || status === 'REJECTED' || status === 'LEFT';
+        const backendAllows = isMock || p.matchStatus === 'NONE' || p.matchStatus === 'REJECTED' || p.matchStatus === 'LEFT';
         const validScore = typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 100;
         return <article className="roommate-card p2-candidate" key={p.userId}><div className="roommate-top"><div className="avatar large">{p.fullName?.charAt(0) || 'U'}</div><span className="compatibility">{validScore ? `${score}% phù hợp` : 'Chưa có điểm'}</span></div><h3>{p.fullName}</h3><p>{p.faculty || 'Sinh viên VNU'} · {p.cohort || 'Chưa cập nhật khóa'}</p>{p.studentId && <p>MSSV: {p.studentId}</p>}{validScore && <div className="p2-meter" aria-label={`Điểm tương thích ${score}%`}><span style={{width:`${score}%`}}/></div>}
         <div className="habit-tags"><span>{p.campus === 'HOA_LAC' ? 'Hòa Lạc' : 'Nội thành'}</span>{p.locationDetail && <span>{p.locationDetail}</span>}{p.distanceKm != null && <span>{p.distanceKm} km</span>}<span>{p.habits?.sleepSchedule === 'EARLY' ? 'Ngủ sớm' : p.habits?.sleepSchedule === 'NIGHT_OWL' ? 'Cú đêm' : 'Chưa rõ lịch ngủ'}</span><span>Sạch sẽ {p.habits?.cleanliness ?? '—'}/5</span><span>{Number(p.budget).toLocaleString('vi-VN')} đ/tháng</span></div>{p.bio && <p>{p.bio}</p>}
-        <ContactGate status={status} contact={p.contact}/><button type="button" className={`btn ${canSend ? 'btn-primary' : 'btn-outline'} full`} disabled={busy || !canSend || !backendAllows} onClick={() => {setTarget(p);setNote('Chào bạn, mình muốn kết nối tìm bạn cùng phòng.');}}>{status === 'NONE' ? 'Gửi lời mời ghép phòng' : status === 'REJECTED' ? 'Gửi lại lời mời' : statusText[status]}</button></article>;
+        <ContactGate status={status} contact={p.contact}/><button type="button" className={`btn ${canSend ? 'btn-primary' : 'btn-outline'} full`} disabled={busy || !canSend || !backendAllows} onClick={() => {setTarget(p);setNote('Chào bạn, mình muốn kết nối tìm bạn cùng phòng.');}}>{status === 'NONE' ? 'Gửi lời mời ghép phòng' : (status === 'REJECTED' || status === 'LEFT') ? 'Gửi lại lời mời' : statusText[status]}</button></article>;
       })}{!people.length && <div className="card">Không có sinh viên phù hợp bộ lọc.</div>}</div>}
     </> : loading ? <p role="status">Đang tải lời mời...</p> : <div className="p2-stack">{reqRows.map(r => {
       const received = tab === 'RECEIVED'; const p = people.find(x => x.userId === (received ? r.senderId : r.receiverId));

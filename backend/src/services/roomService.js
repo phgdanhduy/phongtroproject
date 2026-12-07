@@ -149,8 +149,41 @@ async function deleteRoom(currentUserId, roomId) {
     throw new AppError('Chỉ trưởng phòng (ADMIN) mới có quyền giải tán/xóa phòng', 403, 'FORBIDDEN_NOT_ADMIN');
   }
 
+  if (typeof roommateRequestRepository.disconnectRoom === 'function') {
+    await roommateRequestRepository.disconnectRoom(roomId);
+  }
   await roomRepository.deleteRoom(roomId);
   return { message: 'Đã giải tán phòng trọ thành công' };
+}
+
+async function assertUserCanExitRoom(roomId, userId, actionLabel) {
+  const pendingSettlements = typeof expenseRepository.findPendingSettlementsForUser === 'function'
+    ? await expenseRepository.findPendingSettlementsForUser(roomId, userId)
+    : [];
+  if (pendingSettlements && pendingSettlements.length > 0) {
+    const amt = Number(pendingSettlements[0].amount || 0).toLocaleString('vi-VN');
+    throw new AppError(
+      `Không thể ${actionLabel} khi đang có yêu cầu thanh toán chờ xác nhận (${amt}đ). Vui lòng hoàn tất xác nhận thanh toán trước.`,
+      409,
+      'PENDING_SETTLEMENT'
+    );
+  }
+
+  const [paidRows, owedRows] = await Promise.all([
+    expenseRepository.getTotalsPaidByRoomId(roomId),
+    expenseRepository.getTotalsOwedByRoomId(roomId)
+  ]);
+  const paid = Number(paidRows.find(r => Number(r.payer_id) === userId)?.totalPaid || 0);
+  const owed = Number(owedRows.find(r => Number(r.user_id) === userId)?.totalOwed || 0);
+  const netBalance = Math.round(paid - owed);
+
+  if (Math.abs(netBalance) > 1) {
+    throw new AppError(
+      `Không thể ${actionLabel} khi đang còn công nợ chưa quyết toán (${netBalance.toLocaleString('vi-VN')}đ). Vui lòng thanh toán và chờ xác nhận trước.`,
+      409,
+      'UNSETTLED_BALANCE'
+    );
+  }
 }
 
 async function leaveRoom(currentUserId, roomId) {
@@ -161,9 +194,14 @@ async function leaveRoom(currentUserId, roomId) {
 
   const allMembers = await roomRepository.findMembersByRoomId(roomId);
   if (allMembers.length <= 1) {
+    if (typeof roommateRequestRepository.disconnectRoom === 'function') {
+      await roommateRequestRepository.disconnectRoom(roomId);
+    }
     await roomRepository.deleteRoom(roomId);
     return { message: 'Bạn là thành viên duy nhất, phòng đã được giải tán thành công' };
   }
+
+  await assertUserCanExitRoom(roomId, currentUserId, 'rời phòng');
 
   if (memberCheck.role === 'ADMIN') {
     const nextAdmin = allMembers.find(m => m.userId !== currentUserId);
@@ -173,6 +211,9 @@ async function leaveRoom(currentUserId, roomId) {
   }
 
   await roomRepository.removeMember(roomId, currentUserId);
+  if (typeof roommateRequestRepository.disconnectRoomMember === 'function') {
+    await roommateRequestRepository.disconnectRoomMember(roomId, currentUserId);
+  }
   await deleteCache(`room:${roomId}:balances`);
   metrics.recordCacheInvalidation();
 
@@ -212,24 +253,13 @@ async function removeMember(currentUserId, roomId, targetUserId) {
     throw new AppError('Thành viên này không thuộc phòng trọ', 404, 'MEMBER_NOT_FOUND');
   }
 
-  // Bảo toàn dữ liệu công nợ: chặn xóa nếu thành viên đang có số dư ròng != 0đ
-  const [paidRows, owedRows] = await Promise.all([
-    expenseRepository.getTotalsPaidByRoomId(roomId),
-    expenseRepository.getTotalsOwedByRoomId(roomId)
-  ]);
-  const paid = Number(paidRows.find(r => Number(r.payer_id) === targetUserId)?.totalPaid || 0);
-  const owed = Number(owedRows.find(r => Number(r.user_id) === targetUserId)?.totalOwed || 0);
-  const netBalance = Math.round(paid - owed);
-
-  if (Math.abs(netBalance) > 1) {
-    throw new AppError(
-      `Không thể xóa thành viên đang còn công nợ chưa quyết toán (${netBalance.toLocaleString('vi-VN')}đ). Vui lòng xử lý hóa đơn liên quan trước.`,
-      409,
-      'UNSETTLED_BALANCE'
-    );
-  }
+  // Bảo toàn dữ liệu công nợ: chặn xóa nếu đang chờ xác nhận thanh toán hoặc còn số dư != 0đ
+  await assertUserCanExitRoom(roomId, targetUserId, 'xóa thành viên');
 
   await roomRepository.removeMember(roomId, targetUserId);
+  if (typeof roommateRequestRepository.disconnectRoomMember === 'function') {
+    await roommateRequestRepository.disconnectRoomMember(roomId, targetUserId);
+  }
   await deleteCache(`room:${roomId}:balances`);
   metrics.recordCacheInvalidation();
 

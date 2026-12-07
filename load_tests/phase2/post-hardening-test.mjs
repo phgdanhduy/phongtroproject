@@ -192,8 +192,10 @@ async function main() {
     };
     roomRepo.removeMember = async () => { removedCalled = true; };
     roomRepo.findById = async (id) => ({ id, name: 'Phòng 301' });
+    expenseRepo.findPendingSettlementsForUser = async () => [];
     expenseRepo.getTotalsPaidByRoomId = async () => [{ payer_id: 1, totalPaid: 600000 }];
     expenseRepo.getTotalsOwedByRoomId = async () => [{ user_id: 2, totalOwed: 300000 }];
+    roommateRequestRepo.disconnectRoomMember = async () => {};
 
     // Non-admin cannot kick
     await assert.rejects(() => roomService.removeMember(2, 1, 3), (e) => e.errorCode === 'FORBIDDEN_NOT_ADMIN');
@@ -325,6 +327,41 @@ async function main() {
     assert.equal(txs[0].customQrUrl, samplePng);
 
     return { svgRejected: 400, incompleteBankRejected: 400, dualQrGenerated: true };
+  });
+
+  await runTest('HARDEN11-LEAVE-ROOM-DEBT-AND-REINVITE', 'leaveRoom blocks pending settlement / unsettled balance (409) and resets ACCEPTED relation on exit so user can be reinvited', async () => {
+    let disconnected = null;
+    let removedUser = null;
+    roomRepo.findMember = async (roomId, uid) => ({ id: uid, roomId, userId: uid, role: uid === 1 ? 'ADMIN' : 'MEMBER' });
+    roomRepo.findMembersByRoomId = async () => [
+      { userId: 1, fullName: 'Nguyễn Văn A', role: 'ADMIN' },
+      { userId: 4, fullName: 'Phạm Văn D', role: 'MEMBER' },
+    ];
+    roomRepo.findById = async (id) => ({ id, name: 'Phòng 301' });
+    roomRepo.removeMember = async (_roomId, uid) => { removedUser = uid; };
+    roommateRequestRepo.disconnectRoomMember = async (roomId, uid) => { disconnected = { roomId, uid }; };
+
+    // 1. Pending settlement -> blocked with 409 PENDING_SETTLEMENT
+    expenseRepo.findPendingSettlementsForUser = async () => [{ id: 88, fromUserId: 4, toUserId: 1, amount: 250000 }];
+    expenseRepo.getTotalsPaidByRoomId = async () => [];
+    expenseRepo.getTotalsOwedByRoomId = async () => [];
+    await assert.rejects(() => roomService.leaveRoom(4, 1), (e) => e.statusCode === 409 && e.errorCode === 'PENDING_SETTLEMENT');
+
+    // 2. Unsettled balance (no pending settlement, still owes 250k) -> blocked with 409 UNSETTLED_BALANCE
+    expenseRepo.findPendingSettlementsForUser = async () => [];
+    expenseRepo.getTotalsPaidByRoomId = async () => [{ payer_id: 1, totalPaid: 500000 }];
+    expenseRepo.getTotalsOwedByRoomId = async () => [{ user_id: 4, totalOwed: 250000 }];
+    await assert.rejects(() => roomService.leaveRoom(4, 1), (e) => e.statusCode === 409 && e.errorCode === 'UNSETTLED_BALANCE');
+
+    // 3. Settled balance & no pending settlement -> allowed, removes member and resets ACCEPTED status
+    expenseRepo.getTotalsPaidByRoomId = async () => [{ payer_id: 1, totalPaid: 250000 }, { payer_id: 4, totalPaid: 250000 }];
+    expenseRepo.getTotalsOwedByRoomId = async () => [{ user_id: 1, totalOwed: 250000 }, { user_id: 4, totalOwed: 250000 }];
+    const res = await roomService.leaveRoom(4, 1);
+    assert.ok(res.message.includes('rời khỏi phòng'));
+    assert.equal(removedUser, 4);
+    assert.deepEqual(disconnected, { roomId: 1, uid: 4 });
+
+    return { pendingBlocked: 409, debtBlocked: 409, leftAndDisconnected: disconnected };
   });
 
   const summary = {

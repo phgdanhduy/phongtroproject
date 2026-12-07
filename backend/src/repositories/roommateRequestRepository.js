@@ -9,13 +9,25 @@ async function findPendingRequest(senderId, receiverId) {
   return result.rows[0] || null;
 }
 
+const SAME_ROOM_EXISTS_SQL = `
+  EXISTS (
+    SELECT 1
+    FROM room_members rm1
+    JOIN room_members rm2 ON rm1.room_id = rm2.room_id
+    WHERE rm1.user_id = rr.sender_id AND rm2.user_id = rr.receiver_id
+  )
+`;
+
 async function findActiveRelationshipBetween(userAId, userBId) {
   const result = await query(
-    `SELECT id, sender_id AS "senderId", receiver_id AS "receiverId", status
-     FROM roommate_requests
-     WHERE ((sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1))
-       AND status IN ('ACCEPTED', 'PENDING')
-     ORDER BY CASE status WHEN 'ACCEPTED' THEN 1 ELSE 2 END, created_at DESC
+    `SELECT rr.id, rr.sender_id AS "senderId", rr.receiver_id AS "receiverId", rr.status
+     FROM roommate_requests rr
+     WHERE ((rr.sender_id = $1 AND rr.receiver_id = $2) OR (rr.sender_id = $2 AND rr.receiver_id = $1))
+       AND (
+         rr.status = 'PENDING'
+         OR (rr.status = 'ACCEPTED' AND ${SAME_ROOM_EXISTS_SQL})
+       )
+     ORDER BY CASE rr.status WHEN 'ACCEPTED' THEN 1 ELSE 2 END, rr.created_at DESC
      LIMIT 1`,
     [userAId, userBId]
   );
@@ -51,7 +63,12 @@ async function create({ senderId, receiverId, roomId, message, status = 'PENDING
 
 async function findReceivedRequests(receiverId) {
   const result = await query(
-    `SELECT rr.id, rr.status, rr.message, rr.created_at AS "createdAt",
+    `SELECT rr.id,
+            CASE
+              WHEN rr.status = 'ACCEPTED' AND NOT ${SAME_ROOM_EXISTS_SQL} THEN 'LEFT'
+              ELSE rr.status
+            END AS status,
+            rr.message, rr.created_at AS "createdAt",
             u.id AS "senderId", u.full_name AS "senderName", u.student_id AS "senderStudentId", u.email AS "senderEmail",
             p.faculty AS "senderFaculty", p.cohort AS "senderCohort", p.campus AS "senderCampus",
             p.phone AS "senderPhone", p.zalo AS "senderZalo",
@@ -72,7 +89,12 @@ async function findReceivedRequests(receiverId) {
 
 async function findSentRequests(senderId) {
   const result = await query(
-    `SELECT rr.id, rr.status, rr.message, rr.created_at AS "createdAt",
+    `SELECT rr.id,
+            CASE
+              WHEN rr.status = 'ACCEPTED' AND NOT ${SAME_ROOM_EXISTS_SQL} THEN 'LEFT'
+              ELSE rr.status
+            END AS status,
+            rr.message, rr.created_at AS "createdAt",
             u.id AS "receiverId", u.full_name AS "receiverName", u.student_id AS "receiverStudentId", u.email AS "receiverEmail",
             p.faculty AS "receiverFaculty", p.cohort AS "receiverCohort", p.campus AS "receiverCampus",
             p.phone AS "receiverPhone", p.zalo AS "receiverZalo",
@@ -93,15 +115,19 @@ async function findSentRequests(senderId) {
 
 async function findAllRelationshipsForUser(userId) {
   const result = await query(
-    `SELECT 
-       CASE WHEN sender_id = $1 THEN receiver_id ELSE sender_id END AS "targetUserId",
-       status
-     FROM roommate_requests
-     WHERE sender_id = $1 OR receiver_id = $1
-     ORDER BY CASE status
-       WHEN 'ACCEPTED' THEN 1
-       WHEN 'PENDING' THEN 2
-       ELSE 3 END, created_at DESC`,
+    `SELECT
+       CASE WHEN rr.sender_id = $1 THEN rr.receiver_id ELSE rr.sender_id END AS "targetUserId",
+       CASE
+         WHEN rr.status = 'ACCEPTED' AND NOT ${SAME_ROOM_EXISTS_SQL} THEN 'NONE'
+         WHEN rr.status = 'LEFT' THEN 'NONE'
+         ELSE rr.status
+       END AS status
+     FROM roommate_requests rr
+     WHERE rr.sender_id = $1 OR rr.receiver_id = $1
+     ORDER BY CASE
+       WHEN rr.status = 'ACCEPTED' AND ${SAME_ROOM_EXISTS_SQL} THEN 1
+       WHEN rr.status = 'PENDING' THEN 2
+       ELSE 3 END, rr.created_at DESC`,
     [userId]
   );
   const map = new Map();
@@ -144,6 +170,29 @@ async function updateStatus(id, status, roomId = null) {
   }
 }
 
+async function disconnectRoomMember(roomId, userId) {
+  await query(
+    `UPDATE roommate_requests
+     SET status = 'LEFT'
+     WHERE status = 'ACCEPTED'
+       AND (
+         (room_id = $1 AND (sender_id = $2 OR receiver_id = $2))
+         OR (sender_id = $2 AND receiver_id IN (SELECT user_id FROM room_members WHERE room_id = $1))
+         OR (receiver_id = $2 AND sender_id IN (SELECT user_id FROM room_members WHERE room_id = $1))
+       )`,
+    [roomId, userId]
+  );
+}
+
+async function disconnectRoom(roomId) {
+  await query(
+    `UPDATE roommate_requests
+     SET status = 'LEFT'
+     WHERE status = 'ACCEPTED' AND room_id = $1`,
+    [roomId]
+  );
+}
+
 module.exports = {
   findPendingRequest,
   findActiveRelationshipBetween,
@@ -154,5 +203,7 @@ module.exports = {
   findSentRequests,
   findAllRelationshipsForUser,
   findRoomPendingInvitations,
-  updateStatus
+  updateStatus,
+  disconnectRoomMember,
+  disconnectRoom
 };

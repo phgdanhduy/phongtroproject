@@ -178,6 +178,18 @@ async function findPendingSettlementBetween(roomId, fromUserId, toUserId) {
   return result.rows[0] || null;
 }
 
+async function findPendingSettlementsForUser(roomId, userId) {
+  const result = await query(
+    `SELECT id, from_user_id AS "fromUserId", to_user_id AS "toUserId", amount
+     FROM settlement_requests
+     WHERE room_id = $1 AND status = 'PENDING'
+       AND (from_user_id = $2 OR to_user_id = $2)
+     LIMIT 5`,
+    [roomId, userId]
+  );
+  return result.rows;
+}
+
 async function findSettlementsByRoomId(roomId) {
   const result = await query(
     `SELECT sr.id, sr.room_id AS "roomId", sr.from_user_id AS "fromUserId", sr.to_user_id AS "toUserId",
@@ -278,6 +290,7 @@ module.exports = {
   deleteById,
   createSettlementRequest,
   findPendingSettlementBetween,
+  findPendingSettlementsForUser,
   findSettlementsByRoomId,
   findSettlementById,
   confirmSettlementWithExpense,
