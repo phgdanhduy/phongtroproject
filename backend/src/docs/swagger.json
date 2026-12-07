@@ -109,6 +109,31 @@
             "type": "string",
             "example": "KTX QGHN Hòa Lạc"
           },
+          "dormBuilding": {
+            "type": "string",
+            "nullable": true,
+            "example": "A2"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true,
+            "example": "Cầu Giấy"
+          },
+          "distanceKm": {
+            "type": "number",
+            "nullable": true,
+            "example": 1.5
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "0912345678"
+          },
+          "zalo": {
+            "type": "string",
+            "nullable": true,
+            "example": "0912345678"
+          },
           "budget": {
             "type": "integer",
             "example": 1500000

@@ -600,9 +600,9 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
   ```
 * **Lưu ý Distributed Rate Limiting:** Các endpoint `/auth/login` (`10 req/phút`) và `/roommates`, `/matching/*` (`40 req/phút`) sử dụng bộ đếm phân tán Redis (`INCR` + `EXPIRE`) kèm fallback tự động về RAM khi Redis tắt; response trả kèm header `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` và `X-RateLimit-Store: redis | memory`.
 
-### 8.8. Trưởng phòng xóa thành viên khỏi phòng (`DELETE /rooms/:roomId/members/:userId`)
+### 8.8. Trưởng phòng xóa thành viên & Thành viên tự rời phòng (`DELETE /rooms/:roomId/members/:userId`, `POST /rooms/:roomId/leave`)
 * **Quyền hạn:** Chỉ Trưởng phòng (`ADMIN`) mới được xóa thành viên khác (`403 FORBIDDEN_NOT_ADMIN` nếu là `MEMBER`; `400 CANNOT_REMOVE_SELF` nếu tự xóa chính mình).
-* **Bảo toàn công nợ (Data Integrity):** Chặn xóa nếu thành viên đang có số dư ròng chưa quyết toán (`netBalance != 0`, trả `409 UNSETTLED_BALANCE`). Khi xóa thành công, tự động xóa cache Redis công nợ phòng (`room:{roomId}:balances`).
+* **Bảo toàn công nợ (Data Integrity):** Cả `removeMember` và `leaveRoom` (khi phòng có > 1 thành viên) đều chặn bằng `409 PENDING_SETTLEMENT` nếu đang có yêu cầu xác nhận thanh toán `PENDING`, hoặc `409 UNSETTLED_BALANCE` nếu còn số dư ròng chưa quyết toán (`netBalance != 0`). Khi rời/xóa thành công, tự động xóa cache Redis công nợ phòng, dọn yêu cầu đối soát chưa xác nhận và chuyển trạng thái `roommate_requests` liên quan sang `LEFT` để có thể mời ghép lại.
 * **Response (200 OK):**
   ```json
   {
@@ -644,8 +644,9 @@ Phần này bổ sung các trường dữ liệu và endpoint mới phục vụ 
      - `{ "action": "CONFIRM" }`: Xác nhận đã nhận tiền → tự động tạo bút toán quyết toán (`category: "SETTLEMENT"`) trong Transaction để triệt tiêu công nợ, xóa cache Redis và gửi thông báo đã quyết toán cho người trả.
      - `{ "action": "REJECT", "note": "..." }`: Báo chưa nhận được tiền → giữ nguyên công nợ và gửi thông báo yêu cầu người trả kiểm tra/thanh toán lại.
 
-### 8.11. Cập nhật thông tin thanh toán & ảnh QR cá nhân (`PUT /users/payment-qr`)
-* **Mục đích:** Cho phép sinh viên cập nhật tài khoản ngân hàng (`bankBin`, `bankAccount`, `bankAccountName`) để tự động sinh **VietQR động** kèm số tiền nợ, và/hoặc tải lên **ảnh QR cá nhân** (`qrImageUrl` dạng `data:image/(png|jpeg|webp);base64,...` hoặc `https://`).
+### 8.11. Cập nhật thông tin thanh toán & ảnh QR cá nhân (`PUT /users/payment-qr`) & Đồng bộ hồ sơ (`distanceKm`)
+* **Mục đích:** Cho phép sinh viên cập nhật tài khoản ngân hàng (`bankBin`, `bankAccount`, `bankAccountName`) để tự động sinh **VietQR động** kèm đúng số tiền nợ và nội dung `<Ten nguoi tra> tra tien <don 1> va <don 2>`, và/hoặc tải lên **ảnh QR cá nhân** (`qrImageUrl` dạng `data:image/(png|jpeg|webp);base64,...` hoặc `https://`).
+* **Đồng bộ Hồ sơ & Bán kính:** `GET /users/me` và `PUT /users/profile` hỗ trợ đầy đủ `dormBuilding`, `district`, `distanceKm`, `phone`, `zalo` — đồng bộ trực tiếp giữa trang Hồ sơ ở ghép, Thông tin cá nhân và bộ lọc bán kính (`radiusKm`) ở trang Tìm bạn cùng phòng.
 * **Đồng bộ Cache:** Khi cập nhật thành công, backend tự động xóa cache Redis công nợ phòng (`room:{roomId}:balances`) để thành viên khác nhìn thấy mã QR mới ngay lập tức trên `/expenses` (cả `vietQrUrl` và `customQrUrl`).
 * **Request Body:**
   ```json

@@ -1,4 +1,4 @@
-﻿let redisClient = null;
+let redisClient = null;
 let isConnected = false;
 
 try {
