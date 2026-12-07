@@ -33,23 +33,23 @@ function QRModal({
   busy: boolean;
   alreadyPending: boolean;
 }) {
-  const vietQr = isSafeQrSrc(t.vietQrUrl);
   const customQr = isSafeQrSrc(t.customQrUrl);
-  const [mode, setMode] = useState<'vietqr' | 'custom'>(vietQr ? 'vietqr' : 'custom');
+  const vietQr = isSafeQrSrc(t.vietQrUrl);
   const [broken, setBroken] = useState(false);
 
+  // Ưu tiên ảnh QR cá nhân người nhận tự tải lên (thay thế VietQR mặc định); nếu không có thì dùng VietQR động
+  const activeSrc = customQr || vietQr;
+  const isCustom = Boolean(customQr);
+
   useEffect(() => {
-    setMode(vietQr ? 'vietqr' : 'custom');
     setBroken(false);
-  }, [vietQr, customQr]);
+  }, [activeSrc]);
 
   useEffect(() => {
     const listener = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
   }, [close]);
-
-  const activeSrc = mode === 'vietqr' ? vietQr : customQr;
 
   return (
     <div className="p2-overlay" onClick={close}>
@@ -60,26 +60,6 @@ function QRModal({
         </div>
         <p>Người nhận: <strong>{t.toName}</strong>{t.bankAccount ? ` · STK: ${t.bankAccount}` : ''}</p>
         <h2>{money(t.amount)}</h2>
-        {!isMock && vietQr && customQr && (
-          <div className="p2-actions" style={{ marginBottom: '10px', justifyContent: 'center' }}>
-            <button
-              type="button"
-              className={`btn ${mode === 'vietqr' ? 'btn-primary' : 'btn-outline'}`}
-              style={{ fontSize: '12px', padding: '4px 10px' }}
-              onClick={() => { setMode('vietqr'); setBroken(false); }}
-            >
-              VietQR động (tự điền tiền)
-            </button>
-            <button
-              type="button"
-              className={`btn ${mode === 'custom' ? 'btn-primary' : 'btn-outline'}`}
-              style={{ fontSize: '12px', padding: '4px 10px' }}
-              onClick={() => { setMode('custom'); setBroken(false); }}
-            >
-              Ảnh QR cá nhân
-            </button>
-          </div>
-        )}
         {isMock ? (
           <>
             <img className="p2-qr" src="/phase2-demo-qr.svg" alt="Mã QR demo không dùng để thanh toán" />
@@ -89,7 +69,7 @@ function QRModal({
           <img
             className="p2-qr"
             src={activeSrc}
-            alt={mode === 'vietqr' ? 'VietQR do Backend cung cấp' : 'Ảnh QR cá nhân người nhận tải lên'}
+            alt={isCustom ? 'Ảnh QR cá nhân người nhận tải lên' : 'VietQR động do Backend cung cấp'}
             onError={() => setBroken(true)}
             referrerPolicy="no-referrer"
           />
