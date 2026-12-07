@@ -13,16 +13,12 @@ const getBalanceCacheKey = (roomId) => `room:${roomId}:balances`;
  * 1. Tạo khoản chi tiêu mới với Strategy Pattern & Invalidate Redis Cache
  */
 async function createExpense(currentUserId, roomId, {
-  title,
-  amount,
+  title, amount,
   category = 'LIVING',
   payerId,
-  splitType,
-  splitStrategy,
-  splits,
-  participantIds,
-  meters,
-  meterDetails,
+  splitType, splitStrategy,
+  splits, participantIds,
+  meters, meterDetails,
   unitPrice
 }) {
   if (!roomId || !title || !title.trim() || !amount || Number(amount) <= 0) {
@@ -39,7 +35,11 @@ async function createExpense(currentUserId, roomId, {
     throw new AppError('Phòng chưa có thành viên nào', 400, 'EMPTY_ROOM');
   }
 
-  const effectivePayerId = payerId ? parseInt(payerId, 10) : currentUserId;
+  const hasExplicitPayer = payerId !== undefined && payerId !== null && payerId !== '';
+  const effectivePayerId = hasExplicitPayer ? Number(payerId) : currentUserId;
+  if (!Number.isInteger(effectivePayerId) || !members.some(m => Number(m.userId) === effectivePayerId)) {
+    throw new AppError('Người trả tiền (payerId) không thuộc phòng trọ này', 400, 'INVALID_PAYER');
+  }
   const numAmount = Number(amount);
   const effectiveSplitType = (splitStrategy || splitType || 'EQUAL').toUpperCase();
 

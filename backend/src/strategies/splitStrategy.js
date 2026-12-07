@@ -72,24 +72,22 @@ class CustomSplitStrategy extends ISplitStrategy {
         }
 
         let sum = 0;
-
+        const seenUserIds = new Set();
         const results = splits.map((item) => {
             const userId = Number(item.userId);
             const amount = Number(item.amount);
-
             if (!validMemberIds.has(userId)) {
                 throw new AppValidationError(`Thành viên userId=${userId} không thuộc phòng này`);
             }
+            if (seenUserIds.has(userId)) {
+                throw new AppValidationError(`Thành viên userId=${userId} bị trùng lặp trong danh sách chia tiền`);
+            }
+            seenUserIds.add(userId);
             if (Number.isNaN(amount) || amount < 0) {
                 throw new AppValidationError(`Số tiền chia cho userId=${userId} không hợp lệ`);
             }
-
             sum += amount;
-            return {
-                userId,
-                splitAmount: amount,
-                metadata: { strategy: 'CUSTOM' }
-            };
+            return { userId, splitAmount: amount, metadata: { strategy: 'CUSTOM' } };
         });
 
         if (Math.abs(sum - totalAmount) > 1) {
