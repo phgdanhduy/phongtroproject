@@ -236,6 +236,9 @@ async function getBalances(currentUserId, roomId) {
   const members = await roomRepository.findMembersByRoomId(roomId);
   const paidRows = await expenseRepository.getTotalsPaidByRoomId(roomId);
   const owedRows = await expenseRepository.getTotalsOwedByRoomId(roomId);
+  const expenseItems = typeof expenseRepository.getExpenseTitlesForBalances === 'function'
+    ? await expenseRepository.getExpenseTitlesForBalances(roomId)
+    : [];
 
   const paidMap = {};
   let totalRoomExpense = 0;
@@ -268,7 +271,7 @@ async function getBalances(currentUserId, roomId) {
   });
 
   // Thuật toán Min-Cash-Flow rút gọn giao dịch tối đa (N - 1) & sinh URL VietQR động
-  const simplifiedTransactions = simplifyDebtsWithVietQR(memberBalances, roomName);
+  const simplifiedTransactions = simplifyDebtsWithVietQR(memberBalances, roomName, expenseItems);
   const settlementTransactions = simplifiedTransactions.map((t) => ({
     fromUserId: t.fromUser.userId,
     fromName: t.fromUser.fullName,

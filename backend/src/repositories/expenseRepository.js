@@ -136,6 +136,18 @@ async function getTotalsOwedByRoomId(roomId) {
   return result.rows;
 }
 
+async function getExpenseTitlesForBalances(roomId) {
+  const result = await query(
+    `SELECT e.title, e.payer_id AS "payerId", es.user_id AS "debtorId"
+     FROM expenses e
+     JOIN expense_splits es ON es.expense_id = e.id
+     WHERE e.room_id = $1 AND e.category <> 'SETTLEMENT'
+     ORDER BY e.created_at DESC`,
+    [roomId]
+  );
+  return result.rows;
+}
+
 async function getSplitsByExpenseId(expenseId) {
   const result = await query(
     `SELECT es.id, es.user_id AS "userId", es.split_amount AS "splitAmount", es.metadata,
@@ -320,6 +332,7 @@ module.exports = {
   findByRoomId,
   getTotalsPaidByRoomId,
   getTotalsOwedByRoomId,
+  getExpenseTitlesForBalances,
   getSplitsByExpenseId,
   deleteById,
   createSettlementRequest,

@@ -1,4 +1,56 @@
-﻿/**
+function removeVietnameseTones(str) {
+    return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function buildTransferNote(debtor, creditor, expenseItems = [], fallbackRoomName = 'Phong tro') {
+    const items = Array.isArray(expenseItems) ? expenseItems : [];
+    const uniqueTitles = (list) => {
+        const seen = new Set();
+        const out = [];
+        for (const it of list) {
+            const t = String(it?.title || '').trim();
+            if (t && !seen.has(t)) {
+                seen.add(t);
+                out.push(t);
+            }
+        }
+        return out;
+    };
+
+    let titles = uniqueTitles(
+        items.filter(
+            (it) =>
+                Number(it.payerId) === Number(creditor.userId) &&
+                Number(it.debtorId) === Number(debtor.userId)
+        )
+    );
+    if (titles.length === 0) {
+        titles = uniqueTitles(items.filter((it) => Number(it.debtorId) === Number(debtor.userId)));
+    }
+    if (titles.length === 0) {
+        titles = uniqueTitles(items);
+    }
+
+    const detail = titles.length > 0 ? titles.join(', ') : fallbackRoomName;
+    const prefix = `${removeVietnameseTones(debtor.fullName || 'Thanh vien')} tra tien phong (`;
+    const cleanDetail = removeVietnameseTones(detail);
+    const maxLen = 65;
+    const maxDetailLen = Math.max(8, maxLen - prefix.length - 1);
+    const trimmedDetail =
+        cleanDetail.length > maxDetailLen
+            ? `${cleanDetail.slice(0, maxDetailLen - 3).trim()}...`
+            : cleanDetail;
+
+    return `${prefix}${trimmedDetail})`;
+}
+
+/**
  * Sinh URL VietQR động chuẩn Napas 247
  */
 function generateVietQRUrl({ bankBin, bankAccount, accountName, amount, description }) {
@@ -8,12 +60,7 @@ function generateVietQRUrl({ bankBin, bankAccount, accountName, amount, descript
 
     const cleanAmount = Math.round(Number(amount));
     const cleanInfo = encodeURIComponent(
-        (description || 'Thanh toan tien phong VNU Living')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/đ/g, 'd')
-            .replace(/Đ/g, 'D')
-            .slice(0, 50)
+        removeVietnameseTones(description || 'Thanh toan tien phong VNU Living').slice(0, 65)
     );
     const cleanName = encodeURIComponent(accountName || '');
 
@@ -24,7 +71,7 @@ function generateVietQRUrl({ bankBin, bankAccount, accountName, amount, descript
  * Thuật toán Min-Cash-Flow rút gọn công nợ chéo xuống tối đa (N - 1) giao dịch
  * @param {Array<{userId, fullName, netBalance, bankBin, bankAccount}>} memberBalances
  */
-function simplifyDebtsWithVietQR(memberBalances, roomName = 'Phong tro') {
+function simplifyDebtsWithVietQR(memberBalances, roomName = 'Phong tro', expenseItems = []) {
     const debtors = [];   // Người đang nợ (netBalance < 0)
     const creditors = []; // Người được nhận tiền (netBalance > 0)
 
@@ -48,7 +95,7 @@ function simplifyDebtsWithVietQR(memberBalances, roomName = 'Phong tro') {
         const creditor = creditors[0];
 
         const settleAmount = Math.min(debtor.amount, creditor.amount);
-        const transferNote = `${debtor.fullName} tra tien ${roomName}`;
+        const transferNote = buildTransferNote(debtor, creditor, expenseItems, roomName);
 
         transactions.push({
             fromUser: {
