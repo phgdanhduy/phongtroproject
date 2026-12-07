@@ -250,12 +250,17 @@ async function getBalances(currentUserId, roomId) {
   });
 
   const owedMap = {};
+  const settlementReceivedMap = {};
   owedRows.forEach(r => {
-    owedMap[r.user_id] = Number(r.totalOwed);
+    const rawOwed = Number(r.totalOwed || 0);
+    owedMap[r.user_id] = r.expenseOwed !== undefined ? Number(r.expenseOwed) : rawOwed;
+    settlementReceivedMap[r.user_id] = r.settlementReceived !== undefined ? Number(r.settlementReceived) : 0;
   });
 
   const memberBalances = members.map(m => {
-    const paid = paidMap[m.userId] || 0;
+    const grossPaid = paidMap[m.userId] || 0;
+    const receivedBack = settlementReceivedMap[m.userId] || 0;
+    const paid = grossPaid - receivedBack;
     const owed = owedMap[m.userId] || 0;
     return {
       userId: m.userId,

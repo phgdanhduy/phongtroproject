@@ -126,7 +126,10 @@ async function getTotalsPaidByRoomId(roomId) {
 
 async function getTotalsOwedByRoomId(roomId) {
   const result = await query(
-    `SELECT es.user_id, COALESCE(SUM(es.split_amount), 0) AS "totalOwed"
+    `SELECT es.user_id,
+            COALESCE(SUM(es.split_amount), 0) AS "totalOwed",
+            COALESCE(SUM(CASE WHEN e.category <> 'SETTLEMENT' THEN es.split_amount ELSE 0 END), 0) AS "expenseOwed",
+            COALESCE(SUM(CASE WHEN e.category = 'SETTLEMENT' THEN es.split_amount ELSE 0 END), 0) AS "settlementReceived"
      FROM expense_splits es
      JOIN expenses e ON e.id = es.expense_id
      WHERE e.room_id = $1
