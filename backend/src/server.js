@@ -1,7 +1,7 @@
 require('dotenv').config();
 const app = require('./app');
 const { initDB, pool } = require('./config/db');
-const { connectRedis } = require('./config/redis');
+const { connectRedis, clearBalanceCaches } = require('./config/redis');
 
 const PORT = process.env.PORT || 5000;
 
@@ -12,6 +12,7 @@ async function startServer() {
 
     console.log('🔄 Đang kết nối tới Redis Cache...');
     await connectRedis();
+    await clearBalanceCaches();
 
     const server = app.listen(PORT, () => {
       console.log(`🚀 Server đang chạy tại: http://localhost:${PORT}`);

@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-12-07T10:51:26.322Z",
+  "executedAt": "2026-12-07T10:59:26.146Z",
   "nodeVersion": "v26.5.0",
   "totalTests": 12,
   "passed": 12,
@@ -9,7 +9,7 @@
       "id": "HARDEN01-BUG01-RESEND",
       "description": "Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED",
       "status": "PASS",
-      "durationMs": 1.08,
+      "durationMs": 1.07,
       "details": {
         "resendAfterRejected": "ALLOWED",
         "bidirectionalPending": "BLOCKED",
@@ -20,7 +20,7 @@
       "id": "HARDEN02-PRIVACY-NULL",
       "description": "Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo",
       "status": "PASS",
-      "durationMs": 0.54,
+      "durationMs": 0.58,
       "details": {
         "unlockedMissingPhone": null,
         "lockedMaskedPhone": "0912*** (Chấp nhận ghép để xem)"
@@ -30,7 +30,7 @@
       "id": "HARDEN03-METERED-VALIDATE",
       "description": "Server-side METERED validation rejects tampered totalAmount",
       "status": "PASS",
-      "durationMs": 0.27,
+      "durationMs": 0.26,
       "details": {
         "validTotal": 450000,
         "tamperedTotal": 500000,
@@ -52,14 +52,14 @@
       "id": "HARDEN05-METRICS-OBSERVABILITY",
       "description": "GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters",
       "status": "PASS",
-      "durationMs": 41.48,
+      "durationMs": 44.06,
       "details": {
-        "startedAt": "2026-12-07T10:51:25.774Z",
+        "startedAt": "2026-12-07T10:59:25.586Z",
         "uptimeSeconds": 1,
         "redisConnected": false,
         "http": {
           "totalRequests": 1,
-          "avgLatencyMs": 3.46,
+          "avgLatencyMs": 3.57,
           "statusCounts": {
             "2xx": 1,
             "3xx": 0,
@@ -82,8 +82,8 @@
           "optimisticLockConflicts": 1
         },
         "process": {
-          "memoryRssMB": 69.83,
-          "heapUsedMB": 12.73
+          "memoryRssMB": 69.71,
+          "heapUsedMB": 12.66
         }
       }
     },
@@ -91,7 +91,7 @@
       "id": "HARDEN06-LOCKFILE-REDIS",
       "description": "backend/package-lock.json includes redis dependency for reproducible npm ci",
       "status": "PASS",
-      "durationMs": 1.47,
+      "durationMs": 1.57,
       "details": {
         "redisVersionInLockfile": "4.7.1"
       }
@@ -100,7 +100,7 @@
       "id": "HARDEN07-ADMIN-REMOVE-MEMBER",
       "description": "Admin can remove settled member, blocked for non-admin/self/unsettled debt (409)",
       "status": "PASS",
-      "durationMs": 12.91,
+      "durationMs": 13.2,
       "details": {
         "nonAdmin": "BLOCKED_403",
         "selfRemove": "BLOCKED_400",
@@ -112,7 +112,7 @@
       "id": "HARDEN08-OBSERVER-NOTIFICATIONS",
       "description": "Observer eventBus persists notifications for invites, room removal, and expenses",
       "status": "PASS",
-      "durationMs": 23.58,
+      "durationMs": 35.17,
       "details": {
         "emittedEvents": 3,
         "generatedNotifications": 4,
@@ -128,7 +128,7 @@
       "id": "HARDEN09-SETTLEMENT-TWO-PHASE",
       "description": "Two-phase settlement confirmation notifies creditor, supports REJECT (repay) and CONFIRM (settle debt)",
       "status": "PASS",
-      "durationMs": 33.12,
+      "durationMs": 31.57,
       "details": {
         "notificationsEmitted": [
           "SETTLEMENT_REQUESTED",
@@ -143,7 +143,7 @@
       "id": "HARDEN10-PAYMENT-QR-UPDATE",
       "description": "User can update VietQR bank info and custom QR image with XSS validation and debtSimplifier dual-QR output",
       "status": "PASS",
-      "durationMs": 2.08,
+      "durationMs": 1.84,
       "details": {
         "svgRejected": 400,
         "incompleteBankRejected": 400,
@@ -154,7 +154,7 @@
       "id": "HARDEN11-LEAVE-ROOM-DEBT-AND-REINVITE",
       "description": "leaveRoom blocks pending settlement / unsettled balance (409) and resets ACCEPTED relation on exit so user can be reinvited",
       "status": "PASS",
-      "durationMs": 0.9,
+      "durationMs": 0.75,
       "details": {
         "pendingBlocked": 409,
         "debtBlocked": 409,
@@ -169,7 +169,7 @@
       "id": "HARDEN12-PROFILE-DISTANCE-RADIUS",
       "description": "Profile stores distanceKm accurately and Matching filters candidates by radiusKm and exposes distanceKm",
       "status": "PASS",
-      "durationMs": 0.48,
+      "durationMs": 0.44,
       "details": {
         "invalidDistanceBlocked": 400,
         "savedDistanceKm": 1.5,

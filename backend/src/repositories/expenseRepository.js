@@ -150,8 +150,10 @@ async function getExpenseTitlesForBalances(roomId) {
          JOIN expense_splits ss ON ss.expense_id = s.id
          WHERE s.room_id = $1
            AND s.category = 'SETTLEMENT'
-           AND s.payer_id = es.user_id
-           AND ss.user_id = e.payer_id
+           AND (
+             (s.payer_id = es.user_id AND ss.user_id = e.payer_id)
+             OR (s.payer_id = e.payer_id AND ss.user_id = es.user_id)
+           )
        ), 0)
      ORDER BY e.created_at ASC, e.id ASC`,
     [roomId]

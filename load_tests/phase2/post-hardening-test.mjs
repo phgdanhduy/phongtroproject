@@ -330,10 +330,10 @@ async function main() {
       ]
     );
     assert.equal(txs.length, 1);
-    assert.equal(txs[0].description, 'Tran Van B tra tien phong Tien dien va Tien nuoc');
+    assert.equal(txs[0].description, 'Tran Van B tra tien Tien dien va Tien nuoc');
     assert.ok(txs[0].vietQrUrl.includes('970422-0391234567'));
     assert.ok(txs[0].vietQrUrl.includes('accountName=NGUYEN%20VAN%20A'));
-    assert.ok(txs[0].vietQrUrl.includes(encodeURIComponent('Tran Van B tra tien phong Tien dien va Tien nuoc')));
+    assert.ok(txs[0].vietQrUrl.includes(encodeURIComponent('Tran Van B tra tien Tien dien va Tien nuoc')));
     assert.equal(txs[0].customQrUrl, samplePng);
 
     return { svgRejected: 400, incompleteBankRejected: 400, dualQrGenerated: true };

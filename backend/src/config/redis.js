@@ -55,6 +55,19 @@ async function deleteCache(key) {
   }
 }
 
+async function clearBalanceCaches() {
+  try {
+    if (!isConnected || !redisClient) return;
+    const keys = await redisClient.keys('room:*:balances');
+    if (keys && keys.length > 0) {
+      await redisClient.del(keys);
+      console.log(`🧹 Đã xóa ${keys.length} cache công nợ cũ khi khởi động server.`);
+    }
+  } catch (err) {
+    console.error('[Redis CLEAR Error]:', err.message);
+  }
+}
+
 function isRedisConnected() {
   return Boolean(isConnected && redisClient);
 }
@@ -89,5 +102,6 @@ module.exports = {
   getCache,
   setCache,
   deleteCache,
+  clearBalanceCaches,
   incrementRateLimit
 };

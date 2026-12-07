@@ -38,7 +38,7 @@ function buildTransferNote(debtor, creditor, expenseItems = [], fallbackRoomName
     }
 
     const detail = titles.length > 0 ? titles.join(' va ') : fallbackRoomName;
-    const prefix = `${removeVietnameseTones(debtor.fullName || 'Thanh vien')} tra tien phong `;
+    const prefix = `${removeVietnameseTones(debtor.fullName || 'Thanh vien')} tra tien `;
     const cleanDetail = removeVietnameseTones(detail);
     const maxLen = 65;
     const maxDetailLen = Math.max(8, maxLen - prefix.length);
