@@ -24,7 +24,9 @@ export default function DashboardPage() {
         setRoom(roomRes.data);
         const expRes = await expenseApi.getExpenses(roomRes.data.id);
         if (expRes.success && Array.isArray(expRes.data)) {
-          const sum = expRes.data.reduce((acc, curr) => acc + curr.amount, 0);
+          const sum = expRes.data
+            .filter((curr: any) => curr.category !== "SETTLEMENT")
+            .reduce((acc: number, curr: any) => acc + Number(curr.amount || 0), 0);
           setTotalExpense(sum);
         }
       }
