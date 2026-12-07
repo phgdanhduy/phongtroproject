@@ -443,17 +443,30 @@ export default function Phase2ExpensesPage() {
               <h2>{balances ? money(balances.totalRoomExpense) : 'Chưa có dữ liệu'}</h2>
               <p className="muted">{room.members.length} thành viên</p>
               <h3>Số dư từng người</h3>
-              {balances?.memberBalances.map(b => (
-                <div key={b.userId} className="p2-wallet-row">
-                  <div>
-                    <strong>{b.fullName}</strong>
-                    <p className="muted">Đã trả {money(b.totalPaid)} · Phần chịu {money(b.totalOwed)}</p>
+              {balances?.memberBalances.map(b => {
+                const paidOwn = Math.max(0, Math.min(b.totalPaid, b.totalOwed));
+                return (
+                  <div key={b.userId} className="p2-wallet-row">
+                    <div>
+                      <strong>{b.fullName}</strong>
+                      {b.netBalance < 0 ? (
+                        paidOwn > 0 ? (
+                          <p className="muted">
+                            Đã trả {money(paidOwn)} · <span className="p2-danger">-{money(Math.abs(b.netBalance))}</span>
+                          </p>
+                        ) : (
+                          <p className="p2-danger">-{money(Math.abs(b.netBalance))}</p>
+                        )
+                      ) : (
+                        <p className="muted">Đã trả {money(paidOwn)}</p>
+                      )}
+                    </div>
+                    <strong className={b.netBalance < 0 ? 'p2-danger' : 'p2-positive'}>
+                      {b.netBalance < 0 ? `-${money(Math.abs(b.netBalance))}` : b.netBalance > 0 ? `Dư ${money(b.netBalance)}` : money(0)}
+                    </strong>
                   </div>
-                  <strong className={b.netBalance < 0 ? 'p2-danger' : 'p2-positive'}>
-                    {b.netBalance < 0 ? 'Cần trả ' : b.netBalance > 0 ? 'Nhận lại ' : ''}{money(Math.abs(b.netBalance))}
-                  </strong>
-                </div>
-              ))}
+                );
+              })}
             </section>
           </div>
 
