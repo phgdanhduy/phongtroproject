@@ -216,6 +216,14 @@ async function clearUnconfirmedSettlementsByRoom(roomId) {
   );
 }
 
+async function clearRejectedSettlementsByRoom(roomId) {
+  await query(
+    `DELETE FROM settlement_requests
+     WHERE room_id = $1 AND status = 'REJECTED'`,
+    [roomId]
+  );
+}
+
 async function clearUnconfirmedSettlementsForUser(roomId, userId) {
   await query(
     `DELETE FROM settlement_requests
@@ -319,6 +327,7 @@ module.exports = {
   findPendingSettlementsForUser,
   findSettlementsByRoomId,
   clearUnconfirmedSettlementsByRoom,
+  clearRejectedSettlementsByRoom,
   clearUnconfirmedSettlementsForUser,
   findSettlementById,
   confirmSettlementWithExpense,

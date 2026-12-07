@@ -286,7 +286,7 @@ export default function Phase2ExpensesPage() {
   const visibleSettlements = settlements.filter(s => {
     if (!memberIds.has(s.fromUserId) || !memberIds.has(s.toUserId)) return false;
     if (s.status === 'REJECTED') {
-      return Boolean(tx?.some(t => t.fromUserId === s.fromUserId && t.toUserId === s.toUserId));
+      return Boolean(tx?.some(t => t.fromUserId === s.fromUserId && t.toUserId === s.toUserId && Math.abs(t.amount - s.amount) <= 1));
     }
     return true;
   });

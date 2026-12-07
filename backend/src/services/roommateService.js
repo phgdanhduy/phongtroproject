@@ -2,6 +2,7 @@ const profileRepository = require('../repositories/profileRepository');
 const roommateRequestRepository = require('../repositories/roommateRequestRepository');
 const userRepository = require('../repositories/userRepository');
 const roomRepository = require('../repositories/roomRepository');
+const expenseRepository = require('../repositories/expenseRepository');
 const { calculateCompatibility } = require('./matchingAlgorithm');
 const { emitDomainEvent, EVENTS } = require('../utils/eventBus');
 const { AppError } = require('../utils/errors');
@@ -283,6 +284,9 @@ async function respondRequest(currentUserId, requestId, action) {
   }
 
   await roommateRequestRepository.updateStatus(requestId, 'ACCEPTED', finalRoomId);
+  if (typeof expenseRepository.clearUnconfirmedSettlementsForUser === 'function') {
+    await expenseRepository.clearUnconfirmedSettlementsForUser(finalRoomId, currentUserId);
+  }
 
   const responder = await userRepository.findById(currentUserId);
   emitDomainEvent(EVENTS.MATCH_REQUEST_RESPONDED, {

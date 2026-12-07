@@ -63,6 +63,11 @@ async function createExpense(currentUserId, roomId, {
     calculatedSplits
   });
 
+  // Xóa các bản ghi REJECTED cũ đã lỗi thời sau khi phát sinh hóa đơn mới làm đổi số tiền nợ
+  if (typeof expenseRepository.clearRejectedSettlementsByRoom === 'function') {
+    await expenseRepository.clearRejectedSettlementsByRoom(roomId);
+  }
+
   // Invalidate cache công nợ phòng sau khi phát sinh hóa đơn mới
   await deleteCache(getBalanceCacheKey(roomId));
   metrics.recordCacheInvalidation();
