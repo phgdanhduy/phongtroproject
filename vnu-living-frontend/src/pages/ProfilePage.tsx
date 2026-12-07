@@ -466,7 +466,7 @@ export default function ProfilePage() {
       >
         <h3 style={{ marginTop: 0 }}>Thông tin thanh toán & Mã QR nhận tiền</h3>
         <p className="muted" style={{ marginTop: "4px", marginBottom: "16px" }}>
-          Nhập <strong>Ngân hàng + Số tài khoản</strong> để hệ thống tự sinh mã <strong>VietQR động</strong> (tự điền sẵn số tiền nợ khi bạn cùng phòng quét). Nếu bạn tải lên <strong>ảnh QR cá nhân</strong> riêng, ảnh đó sẽ tự động <strong>thay thế</strong> mã VietQR mặc định.
+          Khi bạn ứng tiền phòng, bạn cùng phòng sẽ quét mã QR của bạn ở mục <strong>Chi phí</strong> để chuyển khoản. Bạn có thể cấu hình <strong>VietQR động</strong> (tự điền đúng số tiền nợ) và/hoặc tải lên <strong>ảnh QR cá nhân</strong> (ngân hàng / MoMo).
         </p>
 
         {paymentSaved && (
@@ -524,52 +524,66 @@ export default function ProfilePage() {
           </label>
         </div>
 
-        {(payment.qrImageUrl || previewVietQrUrl) && (
+        {(previewVietQrUrl || payment.qrImageUrl) && (
           <div
             style={{
-              border: "1px solid #e2e8f0",
-              borderRadius: "10px",
-              padding: "16px",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "16px",
               marginTop: "16px",
-              textAlign: "center",
-              maxWidth: "320px",
             }}
           >
-            {payment.qrImageUrl ? (
-              <>
-                <strong>Mã QR đang áp dụng: Ảnh QR cá nhân</strong>
-                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 10px" }}>
-                  Ảnh bạn tải lên sẽ hiển thị thay thế cho mã VietQR mặc định ở mục Chi phí.
+            {previewVietQrUrl && (
+              <div
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "10px",
+                  padding: "12px",
+                  textAlign: "center",
+                }}
+              >
+                <strong>Xem trước VietQR động</strong>
+                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 8px" }}>
+                  Khi thanh toán thật sẽ tự điền đúng số tiền nợ
+                </p>
+                <img
+                  src={previewVietQrUrl}
+                  alt="Xem trước mã VietQR"
+                  referrerPolicy="no-referrer"
+                  style={{ maxWidth: "200px", width: "100%", borderRadius: "8px" }}
+                />
+              </div>
+            )}
+
+            {payment.qrImageUrl && (
+              <div
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "10px",
+                  padding: "12px",
+                  textAlign: "center",
+                }}
+              >
+                <strong>Ảnh QR cá nhân đã tải lên</strong>
+                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 8px" }}>
+                  Ảnh QR tĩnh hiển thị khi đối soát
                 </p>
                 <img
                   src={payment.qrImageUrl}
-                  alt="Ảnh QR cá nhân đang áp dụng"
-                  style={{ maxWidth: "220px", maxHeight: "260px", objectFit: "contain", borderRadius: "8px" }}
+                  alt="Ảnh QR cá nhân"
+                  style={{ maxWidth: "200px", maxHeight: "240px", objectFit: "contain", borderRadius: "8px" }}
                 />
-                <div style={{ marginTop: "10px" }}>
+                <div style={{ marginTop: "8px" }}>
                   <button
                     type="button"
                     className="btn btn-outline"
                     style={{ fontSize: "12px", padding: "4px 10px" }}
                     onClick={() => setPayment({ ...payment, qrImageUrl: "" })}
                   >
-                    {previewVietQrUrl ? "Xóa ảnh để quay lại VietQR động" : "Xóa ảnh QR này"}
+                    Xóa ảnh QR này
                   </button>
                 </div>
-              </>
-            ) : (
-              <>
-                <strong>Mã QR đang áp dụng: VietQR động</strong>
-                <p className="muted" style={{ fontSize: "12px", margin: "4px 0 10px" }}>
-                  Sinh tự động từ Ngân hàng & STK — khi thanh toán sẽ tự điền đúng số tiền nợ.
-                </p>
-                <img
-                  src={previewVietQrUrl}
-                  alt="Xem trước mã VietQR động"
-                  referrerPolicy="no-referrer"
-                  style={{ maxWidth: "220px", width: "100%", borderRadius: "8px" }}
-                />
-              </>
+              </div>
             )}
           </div>
         )}
