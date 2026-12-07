@@ -282,6 +282,14 @@ export default function Phase2ExpensesPage() {
   const debts = tx?.filter(t => t.fromUserId === currentId) ?? [];
   const credits = tx?.filter(t => t.toUserId === currentId) ?? [];
   const hasPendingTo = (toUserId: number) => settlements.some(s => s.status === 'PENDING' && s.fromUserId === currentId && s.toUserId === toUserId);
+  const memberIds = new Set(room?.members.map(m => m.userId) ?? []);
+  const visibleSettlements = settlements.filter(s => {
+    if (!memberIds.has(s.fromUserId) || !memberIds.has(s.toUserId)) return false;
+    if (s.status === 'REJECTED') {
+      return Boolean(tx?.some(t => t.fromUserId === s.fromUserId && t.toUserId === s.toUserId));
+    }
+    return true;
+  });
 
   if (loading) return <div className="card" role="status">Đang tải chi phí...</div>;
 
@@ -345,10 +353,10 @@ export default function Phase2ExpensesPage() {
             </div>
           </section>
 
-          {!isMock && settlements.length > 0 && (
+          {!isMock && visibleSettlements.length > 0 && (
             <section className="card p2-stack" style={{ marginBottom: '16px' }}>
-              <h3>Xác nhận thanh toán công nợ ({settlements.filter(s => s.status === 'PENDING').length} đang chờ)</h3>
-              {settlements.map(s => (
+              <h3>Xác nhận thanh toán công nợ ({visibleSettlements.filter(s => s.status === 'PENDING').length} đang chờ)</h3>
+              {visibleSettlements.map(s => (
                 <div className="p2-wallet-row" key={s.id} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px' }}>
                   <div>
                     <strong>{s.fromName} → {s.toName}: {money(s.amount)}</strong>

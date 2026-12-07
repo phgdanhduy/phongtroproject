@@ -211,6 +211,9 @@ async function leaveRoom(currentUserId, roomId) {
   }
 
   await roomRepository.removeMember(roomId, currentUserId);
+  if (typeof expenseRepository.clearUnconfirmedSettlementsForUser === 'function') {
+    await expenseRepository.clearUnconfirmedSettlementsForUser(roomId, currentUserId);
+  }
   if (typeof roommateRequestRepository.disconnectRoomMember === 'function') {
     await roommateRequestRepository.disconnectRoomMember(roomId, currentUserId);
   }
@@ -257,6 +260,9 @@ async function removeMember(currentUserId, roomId, targetUserId) {
   await assertUserCanExitRoom(roomId, targetUserId, 'xóa thành viên');
 
   await roomRepository.removeMember(roomId, targetUserId);
+  if (typeof expenseRepository.clearUnconfirmedSettlementsForUser === 'function') {
+    await expenseRepository.clearUnconfirmedSettlementsForUser(roomId, targetUserId);
+  }
   if (typeof roommateRequestRepository.disconnectRoomMember === 'function') {
     await roommateRequestRepository.disconnectRoomMember(roomId, targetUserId);
   }

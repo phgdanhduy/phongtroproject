@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-12-07T08:09:54.487Z",
+  "executedAt": "2026-12-07T08:17:12.446Z",
   "nodeVersion": "v26.5.0",
   "totalTests": 11,
   "passed": 11,
@@ -9,7 +9,7 @@
       "id": "HARDEN01-BUG01-RESEND",
       "description": "Allow resending invitation after REJECTED and block bidirectional PENDING/ACCEPTED",
       "status": "PASS",
-      "durationMs": 1.15,
+      "durationMs": 0.97,
       "details": {
         "resendAfterRejected": "ALLOWED",
         "bidirectionalPending": "BLOCKED",
@@ -20,7 +20,7 @@
       "id": "HARDEN02-PRIVACY-NULL",
       "description": "Mutual Privacy Gate returns null instead of fake hardcoded phone/zalo",
       "status": "PASS",
-      "durationMs": 0.66,
+      "durationMs": 0.68,
       "details": {
         "unlockedMissingPhone": null,
         "lockedMaskedPhone": "0912*** (Chấp nhận ghép để xem)"
@@ -30,7 +30,7 @@
       "id": "HARDEN03-METERED-VALIDATE",
       "description": "Server-side METERED validation rejects tampered totalAmount",
       "status": "PASS",
-      "durationMs": 1.3,
+      "durationMs": 0.92,
       "details": {
         "validTotal": 450000,
         "tamperedTotal": 500000,
@@ -41,7 +41,7 @@
       "id": "HARDEN04-RATELIMIT-MEMORY-FALLBACK",
       "description": "Rate Limiter falls back to memory Map when Redis is offline and blocks > max with HTTP 429",
       "status": "PASS",
-      "durationMs": 0.51,
+      "durationMs": 0.42,
       "details": {
         "store": "memory",
         "passed": 3,
@@ -52,14 +52,14 @@
       "id": "HARDEN05-METRICS-OBSERVABILITY",
       "description": "GET /api/metrics returns live HTTP, Cache, RateLimit, and OptimisticLock counters",
       "status": "PASS",
-      "durationMs": 57.32,
+      "durationMs": 46.61,
       "details": {
-        "startedAt": "2026-12-07T08:09:53.783Z",
+        "startedAt": "2026-12-07T08:17:11.882Z",
         "uptimeSeconds": 1,
         "redisConnected": false,
         "http": {
           "totalRequests": 1,
-          "avgLatencyMs": 4.79,
+          "avgLatencyMs": 3.61,
           "statusCounts": {
             "2xx": 1,
             "3xx": 0,
@@ -82,8 +82,8 @@
           "optimisticLockConflicts": 1
         },
         "process": {
-          "memoryRssMB": 70.8,
-          "heapUsedMB": 12.69
+          "memoryRssMB": 70.2,
+          "heapUsedMB": 12.64
         }
       }
     },
@@ -91,7 +91,7 @@
       "id": "HARDEN06-LOCKFILE-REDIS",
       "description": "backend/package-lock.json includes redis dependency for reproducible npm ci",
       "status": "PASS",
-      "durationMs": 1.99,
+      "durationMs": 1.62,
       "details": {
         "redisVersionInLockfile": "4.7.1"
       }
@@ -100,7 +100,7 @@
       "id": "HARDEN07-ADMIN-REMOVE-MEMBER",
       "description": "Admin can remove settled member, blocked for non-admin/self/unsettled debt (409)",
       "status": "PASS",
-      "durationMs": 17.32,
+      "durationMs": 14.68,
       "details": {
         "nonAdmin": "BLOCKED_403",
         "selfRemove": "BLOCKED_400",
@@ -112,7 +112,7 @@
       "id": "HARDEN08-OBSERVER-NOTIFICATIONS",
       "description": "Observer eventBus persists notifications for invites, room removal, and expenses",
       "status": "PASS",
-      "durationMs": 22.74,
+      "durationMs": 24.3,
       "details": {
         "emittedEvents": 3,
         "generatedNotifications": 4,
@@ -128,7 +128,7 @@
       "id": "HARDEN09-SETTLEMENT-TWO-PHASE",
       "description": "Two-phase settlement confirmation notifies creditor, supports REJECT (repay) and CONFIRM (settle debt)",
       "status": "PASS",
-      "durationMs": 32.04,
+      "durationMs": 31.52,
       "details": {
         "notificationsEmitted": [
           "SETTLEMENT_REQUESTED",
@@ -143,7 +143,7 @@
       "id": "HARDEN10-PAYMENT-QR-UPDATE",
       "description": "User can update VietQR bank info and custom QR image with XSS validation and debtSimplifier dual-QR output",
       "status": "PASS",
-      "durationMs": 2.2,
+      "durationMs": 1.86,
       "details": {
         "svgRejected": 400,
         "incompleteBankRejected": 400,
@@ -154,14 +154,15 @@
       "id": "HARDEN11-LEAVE-ROOM-DEBT-AND-REINVITE",
       "description": "leaveRoom blocks pending settlement / unsettled balance (409) and resets ACCEPTED relation on exit so user can be reinvited",
       "status": "PASS",
-      "durationMs": 1.25,
+      "durationMs": 0.78,
       "details": {
         "pendingBlocked": 409,
         "debtBlocked": 409,
         "leftAndDisconnected": {
           "roomId": 1,
           "uid": 4
-        }
+        },
+        "clearedRoomSettlements": 1
       }
     }
   ]

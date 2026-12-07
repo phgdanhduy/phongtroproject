@@ -145,6 +145,11 @@ async function updateExpense(currentUserId, roomId, expenseId, {
     version: Number(version)
   });
 
+  // Xóa các yêu cầu đối soát chưa xác nhận (PENDING/REJECTED) đã lỗi thời sau khi sửa hóa đơn
+  if (typeof expenseRepository.clearUnconfirmedSettlementsByRoom === 'function') {
+    await expenseRepository.clearUnconfirmedSettlementsByRoom(roomId);
+  }
+
   // Invalidate cache công nợ
   await deleteCache(getBalanceCacheKey(roomId));
   metrics.recordCacheInvalidation();
@@ -305,6 +310,11 @@ async function deleteExpense(currentUserId, roomId, expenseId) {
   const deleted = await expenseRepository.deleteById(expenseId, roomId);
   if (!deleted) {
     throw new AppError('Không tìm thấy khoản chi tiêu', 404, 'NOT_FOUND');
+  }
+
+  // Xóa các yêu cầu đối soát chưa xác nhận (PENDING/REJECTED) đã lỗi thời sau khi xóa hóa đơn
+  if (typeof expenseRepository.clearUnconfirmedSettlementsByRoom === 'function') {
+    await expenseRepository.clearUnconfirmedSettlementsByRoom(roomId);
   }
 
   // Xóa cache công nợ phòng sau khi xóa hóa đơn

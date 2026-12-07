@@ -196,6 +196,8 @@ async function findSettlementsByRoomId(roomId) {
             sr.amount, sr.status, sr.note, sr.created_at AS "createdAt", sr.responded_at AS "respondedAt",
             u1.full_name AS "fromName", u2.full_name AS "toName"
      FROM settlement_requests sr
+     JOIN room_members rm1 ON rm1.room_id = sr.room_id AND rm1.user_id = sr.from_user_id
+     JOIN room_members rm2 ON rm2.room_id = sr.room_id AND rm2.user_id = sr.to_user_id
      JOIN users u1 ON u1.id = sr.from_user_id
      JOIN users u2 ON u2.id = sr.to_user_id
      WHERE sr.room_id = $1
@@ -204,6 +206,23 @@ async function findSettlementsByRoomId(roomId) {
     [roomId]
   );
   return result.rows;
+}
+
+async function clearUnconfirmedSettlementsByRoom(roomId) {
+  await query(
+    `DELETE FROM settlement_requests
+     WHERE room_id = $1 AND status IN ('PENDING', 'REJECTED')`,
+    [roomId]
+  );
+}
+
+async function clearUnconfirmedSettlementsForUser(roomId, userId) {
+  await query(
+    `DELETE FROM settlement_requests
+     WHERE room_id = $1 AND status IN ('PENDING', 'REJECTED')
+       AND (from_user_id = $2 OR to_user_id = $2)`,
+    [roomId, userId]
+  );
 }
 
 async function findSettlementById(settlementId, roomId) {
@@ -252,6 +271,13 @@ async function confirmSettlementWithExpense({ settlementId, roomId, title, fromU
       [expenseRes.rows[0].id, toUserId, amount, JSON.stringify({ strategy: 'SETTLEMENT', settlementId })]
     );
 
+    // Xóa các bản ghi REJECTED cũ giữa cùng cặp người trả - người nhận sau khi đã xác nhận thành công
+    await client.query(
+      `DELETE FROM settlement_requests
+       WHERE room_id = $1 AND from_user_id = $2 AND to_user_id = $3 AND status = 'REJECTED'`,
+      [roomId, fromUserId, toUserId]
+    );
+
     await client.query('COMMIT');
     return {
       ...updateRes.rows[0],
@@ -292,6 +318,8 @@ module.exports = {
   findPendingSettlementBetween,
   findPendingSettlementsForUser,
   findSettlementsByRoomId,
+  clearUnconfirmedSettlementsByRoom,
+  clearUnconfirmedSettlementsForUser,
   findSettlementById,
   confirmSettlementWithExpense,
   rejectSettlement
