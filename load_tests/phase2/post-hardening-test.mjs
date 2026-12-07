@@ -317,20 +317,23 @@ async function main() {
     assert.equal(updated.bankAccount, '0391234567');
     assert.equal(updated.qrImageUrl, samplePng);
 
-    // 4. Debt simplifier returns both dynamic VietQR (with expense title format) and customQrUrl
+    // 4. Debt simplifier returns both dynamic VietQR (bank-safe transfer note with active expense titles) and customQrUrl
     const txs = simplifyDebtsWithVietQR(
       [
         { userId: 1, fullName: 'Nguyễn Văn A', netBalance: 200000, ...savedPayment },
         { userId: 2, fullName: 'Trần Văn B', netBalance: -200000 },
       ],
       'Phong 301',
-      [{ title: 'Tiền điện tháng 10', payerId: 1, debtorId: 2 }]
+      [
+        { title: 'Tiền điện', payerId: 1, debtorId: 2 },
+        { title: 'Tiền nước', payerId: 1, debtorId: 2 },
+      ]
     );
     assert.equal(txs.length, 1);
-    assert.equal(txs[0].description, 'Tran Van B tra tien phong (Tien dien thang 10)');
+    assert.equal(txs[0].description, 'Tran Van B tra tien phong Tien dien va Tien nuoc');
     assert.ok(txs[0].vietQrUrl.includes('970422-0391234567'));
     assert.ok(txs[0].vietQrUrl.includes('accountName=NGUYEN%20VAN%20A'));
-    assert.ok(txs[0].vietQrUrl.includes(encodeURIComponent('Tran Van B tra tien phong (Tien dien thang 10)')));
+    assert.ok(txs[0].vietQrUrl.includes(encodeURIComponent('Tran Van B tra tien phong Tien dien va Tien nuoc')));
     assert.equal(txs[0].customQrUrl, samplePng);
 
     return { svgRejected: 400, incompleteBankRejected: 400, dualQrGenerated: true };

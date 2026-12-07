@@ -138,11 +138,22 @@ async function getTotalsOwedByRoomId(roomId) {
 
 async function getExpenseTitlesForBalances(roomId) {
   const result = await query(
-    `SELECT e.title, e.payer_id AS "payerId", es.user_id AS "debtorId"
+    `SELECT e.id, e.title, e.payer_id AS "payerId", es.user_id AS "debtorId"
      FROM expenses e
      JOIN expense_splits es ON es.expense_id = e.id
-     WHERE e.room_id = $1 AND e.category <> 'SETTLEMENT'
-     ORDER BY e.created_at DESC`,
+     WHERE e.room_id = $1
+       AND e.category <> 'SETTLEMENT'
+       AND e.payer_id <> es.user_id
+       AND e.id > COALESCE((
+         SELECT MAX(s.id)
+         FROM expenses s
+         JOIN expense_splits ss ON ss.expense_id = s.id
+         WHERE s.room_id = $1
+           AND s.category = 'SETTLEMENT'
+           AND s.payer_id = es.user_id
+           AND ss.user_id = e.payer_id
+       ), 0)
+     ORDER BY e.created_at ASC, e.id ASC`,
     [roomId]
   );
   return result.rows;

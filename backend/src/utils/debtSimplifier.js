@@ -37,17 +37,17 @@ function buildTransferNote(debtor, creditor, expenseItems = [], fallbackRoomName
         titles = uniqueTitles(items);
     }
 
-    const detail = titles.length > 0 ? titles.join(', ') : fallbackRoomName;
-    const prefix = `${removeVietnameseTones(debtor.fullName || 'Thanh vien')} tra tien phong (`;
+    const detail = titles.length > 0 ? titles.join(' va ') : fallbackRoomName;
+    const prefix = `${removeVietnameseTones(debtor.fullName || 'Thanh vien')} tra tien phong `;
     const cleanDetail = removeVietnameseTones(detail);
     const maxLen = 65;
-    const maxDetailLen = Math.max(8, maxLen - prefix.length - 1);
+    const maxDetailLen = Math.max(8, maxLen - prefix.length);
     const trimmedDetail =
         cleanDetail.length > maxDetailLen
-            ? `${cleanDetail.slice(0, maxDetailLen - 3).trim()}...`
+            ? cleanDetail.slice(0, maxDetailLen).trim()
             : cleanDetail;
 
-    return `${prefix}${trimmedDetail})`;
+    return `${prefix}${trimmedDetail}`.trim();
 }
 
 /**
